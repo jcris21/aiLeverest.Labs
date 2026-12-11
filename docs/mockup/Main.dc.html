@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Hero labs.aileverest</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500..700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A4845;text-decoration:none}
+a:hover{color:#1A1A1A}
+.plgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:stretch}
+@media (max-width:980px){.plgrid{grid-template-columns:minmax(0,1fr)}}
+.plcard{transition:transform .22s ease,box-shadow .22s ease}
+.plcard:hover{transform:translateY(-8px);box-shadow:6px 6px 0 #111111!important}
+.pf *{transition:transform .5s cubic-bezier(.3,1.4,.5,1),fill .3s,stroke-dasharray .6s}
+.pf1 .a,.pf1 .b,.pf1 .c{transform-box:fill-box;transform-origin:center}
+.plcard:hover .pf1 .a{transform:scale(1.25)}
+.plcard:hover .pf1 .b{transform:translate(-8px,-6px) rotate(-12deg);fill:#CDF13B}
+.plcard:hover .pf1 .c{transform:translate(8px,-6px) rotate(12deg);fill:#F7EBD0}
+.pf3 .in{transform-box:view-box;transform-origin:140px 55px}
+.plcard:hover .pf3 .in{transform:scale(1.75)}
+.plcard:hover .pf2 .d{stroke-dasharray:240 0}
+.plcard:hover .pf2 .b{transform:rotate(90deg);fill:#CDF13B}
+.plcard:hover .pf2 .c{transform:translateX(24px)}
+.plcard:hover .pf2 .e{transform:translateX(-24px)}
+@media (prefers-reduced-motion:reduce){.plcard,.pf *{transition:none}.plcard:hover{transform:none}}
+.stcard{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.stcard:hover,.stcard:focus-within{transform:translateY(-8px);border-color:#111111!important;box-shadow:5px 5px 0 #111111}
+.wbtn2{transition:transform .15s ease,box-shadow .15s ease}
+.wbtn2:hover,.wbtn2:focus-visible{transform:translate(3px,3px);box-shadow:2px 2px 0 #111111!important;color:#0B0D0A!important}
+.stlink{transition:color .15s,background-color .15s;border-radius:4px}
+.stcard:hover .stlink{color:#2F5FD0!important}
+.stcard .stlink:hover,.stcard .stlink:focus-visible{color:#0B0D0A!important;background-color:#CDF13B;text-decoration-thickness:2px}
+@media (prefers-reduced-motion:reduce){.stcard{transition:none}.stcard:hover{transform:none}}
+a:focus-visible,button:focus-visible{outline:2px solid #5B8CFF;outline-offset:3px}
+@keyframes dash{to{stroke-dashoffset:-100}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+@keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes lit{0%,12%{fill:#F7EBD0}28%,86%{fill:#CDF13B}100%{fill:#F7EBD0}}
+@keyframes fillin{0%,8%{fill-opacity:0}34%,90%{fill-opacity:1}100%{fill-opacity:0}}
+@keyframes fade{0%,20%{opacity:1}50%,85%{opacity:.12}100%{opacity:1}}
+@keyframes rise{0%,25%{opacity:0}50%,85%{opacity:1}100%{opacity:0}}
+@keyframes grow{0%{transform:scaleX(.08)}55%,100%{transform:scaleX(1)}}
+@keyframes travel{0%{transform:translateX(0)}100%{transform:translateX(var(--d,240px))}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes ping{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@keyframes hop{0%,12%{transform:translate(0,0)}33%,45%{transform:translate(120px,0)}66%,78%{transform:translate(60px,0)}100%{transform:translate(0,0)}}
+@keyframes pop{0%,10%{opacity:0}24%,86%{opacity:1}100%{opacity:0}}
+.fx *{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:reduce){.fx *{animation:none!important}}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="background: #FFF6E6; color: #1A1A1A; font-family: 'Newsreader', Georgia, serif; min-height: 860px; display: flex; flex-direction: column; overflow-x: clip;">
+
+  <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px clamp(20px, 4vw, 48px); border-bottom: 1px solid #D9D2C3;">
+    <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500; letter-spacing: 0.02em;">labs<span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #CDF13B; box-shadow: 0 0 0 1px #14161A; margin: 0 2px;"></span>aileverest</div>
+    <nav style="display: flex; flex-wrap: wrap; gap: 8px 28px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; letter-spacing: 0.06em;">
+      <sc-for list="{{navItems}}" as="n" hint-placeholder-count="5">
+        <a href="#" style="padding: 10px 0; display: inline-block;">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <div style="display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; border: 1px solid #D9D2C3; border-radius: 4px; overflow: hidden; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px;">
+        <button onClick="{{setEs}}" style="{{esStyle}}">ES</button>
+        <button onClick="{{setEn}}" style="{{enStyle}}">EN</button>
+      </div>
+      <a href="#audit" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; letter-spacing: 0.04em; color: #0B0D0A; font-weight: 700; padding: 10px 16px; border: 2px solid #111111; border-radius: 10px; background: #CDF13B; box-shadow: 3px 3px 0 #111111;">{{navCta}}</a>
+    </div>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 56px 64px; padding: clamp(40px, 6vw, 88px) clamp(20px, 4vw, 48px); max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto;">
+
+    <div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 28px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;">
+        <span style="width: 28px; height: 2px; background: #5B8CFF;"></span>
+        <span>{{eyebrow}}</span>
+      </div>
+      <h1 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(44px, 6.4vw, 88px); line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance;">{{h1a}}<span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{h1b}}</span>{{h1c}}</h1>
+      <p style="margin: 0; max-width: 540px; font-size: 20px; line-height: 1.5; color: #4A4845;">{{lead}}</p>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px;">
+        <a href="#audit" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; letter-spacing: 0.03em; color: #0B0D0A; font-weight: 700; padding: 14px 22px; border: 2px solid #111111; border-radius: 10px; background: #CDF13B; box-shadow: 5px 5px 0 #111111;">{{cta1}}</a>
+        <a href="#metodo" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; color: #1A1A1A; text-decoration: underline; text-underline-offset: 5px;">{{cta2}}</a>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px 0; margin-top: 12px;">
+        <sc-for list="{{metrics}}" as="m" hint-placeholder-count="3">
+          <div style="padding: 0 32px 0 20px; border-left: 1px solid #D9D2C3; display: flex; flex-direction: column; gap: 6px;">
+            <div style="font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 44px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;">{{m.value}}</div>
+            <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B675F; max-width: 150px; line-height: 1.5;">{{m.label}}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="flex: 0 1 460px; min-width: 300px; position: relative;">
+      <div style="position: absolute; inset: -36px; background-image: radial-gradient(60% 60% at 30% 25%, rgba(205,241,59,0.30), transparent 70%), radial-gradient(60% 60% at 75% 80%, rgba(91,140,255,0.30), transparent 70%); filter: blur(24px);"></div>
+      <div style="position: relative; background: #141216; color: #E8E4EF; border-radius: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; overflow: hidden; box-shadow: 0 24px 60px rgba(20,18,22,0.28);">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #2A2630; font-size: 12px; color: #A39FAD;">
+          <span>{{cardTitle}}</span>
+          <span style="display: flex; align-items: center; gap: 8px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #CDF13B;"></span>{{cardLive}}</span>
+        </div>
+        <div style="padding: 20px; display: flex; flex-direction: column; gap: 4px;">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+            <div style="{{s.rowStyle}}">
+              <span style="{{s.markStyle}}">{{s.mark}}</span>
+              <span style="font-size: 14px; min-width: 76px;">{{s.name}}</span>
+              <span style="{{s.detailStyle}}">{{s.detail}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="height: 2px; background: #2A2630;"><div style="{{barStyle}}"></div></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 18px 20px 14px;">
+          <div style="font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 34px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #FFFFFF;">{{counter}}</div>
+          <div style="font-size: 11.5px; color: #A39FAD;">{{counterLabel}} <span style="color: #CDF13B;">▲ 9 {{lastMin}}</span></div>
+        </div>
+        <div style="margin: 0 20px 20px; padding: 12px 14px; border: 1px solid #2A2630; border-radius: 4px; font-size: 12px; color: #A39FAD;">{{prompt}}</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 16px clamp(20px, 4vw, 48px); border-top: 1px solid #D9D2C3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; letter-spacing: 0.06em; color: #6B675F;">
+    <span>{{nextHint}}</span>
+    <span>{{mockNote}}</span>
+  </div>
+
+  <div style="padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+    <div  style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s1Eyebrow}}</span></div>
+      <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s1H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s1H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{s1Lead}}</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 24px;">
+        <div class="stcard" style="flex: 1 1 300px; min-width: 0; border: 1px solid #D9D2C3; border-radius: 4px; padding: 28px; display: flex; flex-direction: column; gap: 16px; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #6B675F;">{{stall1.n}}</div>
+          <svg class="fx" viewBox="0 0 280 90" width="100%" height="90" role="img" aria-label="" style="display:block; max-width: 280px;"><rect x="10" y="30" width="46" height="30" rx="5" fill="#F7EBD0" stroke="#111" stroke-width="2"/><rect x="117" y="30" width="46" height="30" rx="5" fill="#F7EBD0" stroke="#111" stroke-width="2" style="animation: lit 5s ease-in-out infinite;"/><rect x="224" y="30" width="46" height="30" rx="5" fill="#F7EBD0" stroke="#111" stroke-width="2" style="animation: lit 5s ease-in-out 1.5s infinite;"/><path d="M56 45H117M163 45H224" stroke="#5B8CFF" stroke-width="2" stroke-dasharray="5 5" fill="none" style="animation: dash 3s linear infinite;"/><circle cx="140" cy="45" r="6" fill="none" stroke="#5B8CFF" stroke-width="2" style="animation: ping 2.4s ease-out infinite;"/><circle cx="33" cy="45" r="5" fill="#111" style="--d:214px; animation: travel 3.6s ease-in-out infinite alternate;"/></svg>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em;">{{stall1.title}}</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #4A4845;">{{stall1.cause}}</p>
+          <div style="margin-top: auto; padding-top: 16px; border-top: 1px solid #D9D2C3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px;"><span style="color: #6B675F;">{{moveLabel}}</span><a class="stlink" href="Rediseno.dc.html" style="color: #1A1A1A; text-decoration: underline; text-underline-offset: 4px; padding: 4px 0;">{{lk1a}}</a><a class="stlink" href="Preparacion.dc.html" style="color: #1A1A1A; text-decoration: underline; text-underline-offset: 4px; padding: 4px 0;">{{lk1b}}</a></div>
+        </div>
+        <div class="stcard" style="flex: 1 1 300px; min-width: 0; border: 1px solid #D9D2C3; border-radius: 4px; padding: 28px; display: flex; flex-direction: column; gap: 16px; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #6B675F;">{{stall2.n}}</div>
+          <svg class="fx" viewBox="0 0 280 90" width="100%" height="90" role="img" aria-label="" style="display:block; max-width: 280px;"><rect x="10" y="14" width="260" height="14" rx="3" fill="#F7EBD0" stroke="#111" stroke-width="2"/><rect x="10" y="38" width="260" height="14" rx="3" fill="#F7EBD0" stroke="#111" stroke-width="2"/><rect x="10" y="62" width="260" height="14" rx="3" fill="#F7EBD0" stroke="#111" stroke-width="2"/><rect x="11" y="15" width="258" height="12" rx="2" fill="#CDF13B" style="transform-origin:left center; animation: grow 4s ease-out infinite;"/><rect x="11" y="39" width="258" height="12" rx="2" fill="#CDF13B" style="transform-origin:left center; animation: grow 4s ease-out 1s infinite;"/><rect x="11" y="63" width="258" height="12" rx="2" fill="#5B8CFF" style="transform-origin:left center; animation: grow 4s ease-out 2s infinite;"/></svg>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em;">{{stall2.title}}</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #4A4845;">{{stall2.cause}}</p>
+          <div style="margin-top: auto; padding-top: 16px; border-top: 1px solid #D9D2C3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px;"><span style="color: #6B675F;">{{moveLabel}}</span><a class="stlink" href="Rescate.dc.html" style="color: #1A1A1A; text-decoration: underline; text-underline-offset: 4px; padding: 4px 0;">{{lk2}}</a></div>
+        </div>
+        <div class="stcard" style="flex: 1 1 300px; min-width: 0; border: 1px solid #D9D2C3; border-radius: 4px; padding: 28px; display: flex; flex-direction: column; gap: 16px; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #6B675F;">{{stall3.n}}</div>
+          <svg class="fx" viewBox="0 0 280 90" width="100%" height="90" role="img" aria-label="" style="display:block; max-width: 280px;"><rect x="8" y="26" width="58" height="38" rx="6" fill="#F7EBD0" stroke="#111" stroke-width="2"/><rect x="111" y="26" width="58" height="38" rx="6" fill="#F7EBD0" stroke="#111" stroke-width="2"/><rect x="214" y="26" width="58" height="38" rx="6" fill="#F7EBD0" stroke="#111" stroke-width="2"/><path d="M66 45H111M169 45H214" stroke="#5B8CFF" stroke-width="2" stroke-dasharray="5 5" fill="none" style="animation: dash 3s linear infinite;"/><circle cx="37" cy="45" r="8" fill="#CDF13B" stroke="#111" stroke-width="2" style="--d:103px; animation: travel 4s ease-in-out infinite alternate;"/></svg>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em;">{{stall3.title}}</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #4A4845;">{{stall3.cause}}</p>
+          <div style="margin-top: auto; padding-top: 16px; border-top: 1px solid #D9D2C3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px;"><span style="color: #6B675F;">{{moveLabel}}</span><a class="stlink" href="Agentes.dc.html" style="color: #1A1A1A; text-decoration: underline; text-underline-offset: 4px; padding: 4px 0;">{{lk3}}</a></div>
+        </div>
+    </div>
+  </div>
+  <div style="padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+    <div  style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s2Eyebrow}}</span></div>
+      <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s2H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s2H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{s2Lead}}</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 40px;">
+      <div style="display: flex; flex-wrap: wrap; flex-direction: row; gap: 32px 56px; align-items: center; padding-top: 40px; border-top: 1px solid #D9D2C3;">
+        <div class="fx" style="flex: 1 1 380px; min-width: 0; background: #F7EBD0; border-radius: 4px; padding: 16px;"><svg viewBox="0 0 400 260" role="img" aria-label="{{p1.alt}}" style="width: 100%; height: auto; display: block;">
+          <g fill="none" stroke="#5B8CFF" stroke-width="2.5" stroke-linecap="round">
+            <path d="M66 68 C130 68 140 130 168 130" pathLength="100" stroke-dasharray="14 86" style="animation: dash 3s linear infinite;"/>
+            <path d="M66 130 L168 130" pathLength="100" stroke-dasharray="14 86" style="animation: dash 3s linear infinite 0.5s;"/>
+            <path d="M66 192 C130 192 140 130 168 130" pathLength="100" stroke-dasharray="14 86" style="animation: dash 3s linear infinite 1s;"/>
+            <path d="M232 130 C260 130 270 68 334 68" pathLength="100" stroke-dasharray="14 86" style="animation: dash 3s linear infinite 1.2s;"/>
+            <path d="M232 130 L334 130" pathLength="100" stroke-dasharray="14 86" style="animation: dash 3s linear infinite 1.7s;"/>
+            <path d="M232 130 C260 130 270 192 334 192" pathLength="100" stroke-dasharray="14 86" style="animation: dash 3s linear infinite 2.2s;"/>
+          </g>
+          <g fill="#FEF7E5" stroke="#1A1A1A" stroke-width="1.5">
+            <rect x="30" y="50" width="36" height="36" rx="3"/><rect x="30" y="112" width="36" height="36" rx="3"/><rect x="30" y="174" width="36" height="36" rx="3"/>
+          </g>
+          <g stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round" fill="none"><path d="M38 62 H58 M38 68 H58 M38 74 H50"/><ellipse cx="48" cy="124" rx="11" ry="5"/><path d="M37 124 V136 C37 142 59 142 59 136 V124"/><rect x="37" y="188" width="22" height="14" rx="2"/><path d="M37 190 L48 198 L59 190"/></g>
+          <g stroke="#1A1A1A" stroke-width="1.5" stroke-dasharray="4 5" fill="none">
+            <circle cx="200" cy="130" r="52" style="animation: spin 14s linear infinite;"/>
+            <circle cx="200" cy="130" r="66" style="animation: spinr 20s linear infinite;"/>
+          </g>
+          <circle cx="200" cy="130" r="32" fill="#CDF13B" stroke="#1A1A1A" stroke-width="1.5"/>
+          <path d="M186 130 H214 M200 116 V144 M190 120 L210 140 M210 120 L190 140" stroke="#14161A" stroke-width="1.5" stroke-linecap="round"/>
+          <g stroke="#1A1A1A" stroke-width="1.5">
+            <rect x="334" y="50" width="36" height="36" rx="3" fill="#CDF13B" style="animation: lit 3s linear infinite 1.4s;"/>
+            <rect x="334" y="112" width="36" height="36" rx="3" fill="#CDF13B" style="animation: lit 3s linear infinite 1.9s;"/>
+            <rect x="334" y="174" width="36" height="36" rx="3" fill="#CDF13B" style="animation: lit 3s linear infinite 2.4s;"/>
+          </g>
+          <g stroke="#14161A" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M344 68 L350 74 L360 62"/><path d="M344 130 L350 136 L360 124"/><path d="M344 192 L350 198 L360 186"/></g>
+          <g style="font-family: 'JetBrains Mono', monospace; font-size: 10px;" fill="#4A4845" text-anchor="middle"><text x="48" y="232">{{p1.l1}}</text><text x="200" y="232">{{p1.l2}}</text><text x="352" y="232">{{p1.l3}}</text></g>
+        </svg></div>
+        <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B675F;">{{p1.num}}</div>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 32px; line-height: 1.12; letter-spacing: -0.02em;">{{p1.name}}</h3>
+          <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{p1.promise}}</p>
+          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.5; color: #1A1A1A;">
+              <sc-for list="{{p1.caps}}" as="c" hint-placeholder-count="5"><li style="display: flex; gap: 10px;"><span style="color: #5B8CFF;">+</span><span>{{c.t}}</span></li></sc-for>
+            </ul>
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; font-weight: 700; color: #0B0D0A; padding: 12px 16px; background: #CDF13B; border: 2px solid #111111; border-radius: 12px; box-shadow: 5px 5px 0 #111111; align-self: flex-start;">{{p1.result}}</div>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; flex-direction: row-reverse; gap: 32px 56px; align-items: center; padding-top: 40px; border-top: 1px solid #D9D2C3;">
+        <div class="fx" style="flex: 1 1 380px; min-width: 0; background: #F7EBD0; border-radius: 4px; padding: 16px;"><svg viewBox="0 0 400 260" role="img" aria-label="{{p2.alt}}" style="width: 100%; height: auto; display: block;">
+          <rect x="60" y="24" width="280" height="150" rx="6" fill="none" stroke="#1A1A1A" stroke-width="1.5" stroke-dasharray="5 5"/>
+          <g fill="#1A1A1A" stroke="#1A1A1A" stroke-width="1.5">
+            <rect x="76" y="40" width="248" height="22" rx="3" style="animation: fillin 6s linear infinite 0.2s;"/>
+            <rect x="76" y="74" width="110" height="84" rx="3" style="animation: fillin 6s linear infinite 0.9s;"/>
+            <rect x="198" y="74" width="126" height="36" rx="3" fill="#5B8CFF" stroke="#1A1A1A" style="animation: fillin 6s linear infinite 1.5s;"/>
+            <rect x="198" y="122" width="126" height="36" rx="3" fill="#CDF13B" style="animation: fillin 6s linear infinite 2.1s;"/>
+          </g>
+          <g stroke="#1A1A1A" stroke-width="1.5"><path d="M64 200 H336" fill="none"/></g>
+          <g stroke="#1A1A1A" stroke-width="1.5">
+            <circle cx="80" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 2.6s;"/>
+            <circle cx="160" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 3.2s;"/>
+            <circle cx="240" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 3.8s;"/>
+            <circle cx="320" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 4.4s;"/>
+          </g>
+          <g style="font-family: 'JetBrains Mono', monospace; font-size: 10px;" fill="#4A4845" text-anchor="middle"><text x="80" y="226">tests</text><text x="160" y="226">evals</text><text x="240" y="226">security</text><text x="320" y="226">deploy</text></g>
+          <g style="animation: pop 6s linear infinite 4.4s;"><rect x="152" y="236" width="96" height="20" rx="3" fill="#14161A"/><text x="200" y="250" text-anchor="middle" fill="#CDF13B" style="font-family: 'JetBrains Mono', monospace; font-size: 10px;">v1.0 · live</text></g>
+        </svg></div>
+        <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B675F;">{{p2.num}}</div>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 32px; line-height: 1.12; letter-spacing: -0.02em;">{{p2.name}}</h3>
+          <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{p2.promise}}</p>
+          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.5; color: #1A1A1A;">
+              <sc-for list="{{p2.caps}}" as="c" hint-placeholder-count="5"><li style="display: flex; gap: 10px;"><span style="color: #5B8CFF;">+</span><span>{{c.t}}</span></li></sc-for>
+            </ul>
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; font-weight: 700; color: #0B0D0A; padding: 12px 16px; background: #CDF13B; border: 2px solid #111111; border-radius: 12px; box-shadow: 5px 5px 0 #111111; align-self: flex-start;">{{p2.result}}</div>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; flex-direction: row; gap: 32px 56px; align-items: center; padding-top: 40px; border-top: 1px solid #D9D2C3;">
+        <div class="fx" style="flex: 1 1 380px; min-width: 0; background: #F7EBD0; border-radius: 4px; padding: 16px;"><svg viewBox="0 0 400 260" role="img" aria-label="{{p3.alt}}" style="width: 100%; height: auto; display: block;">
+          <g><rect x="30" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.0s;"/><rect x="44" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.11s;"/><rect x="58" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.22s;"/><rect x="72" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.33s;"/><rect x="86" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.44s;"/><rect x="100" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.55s;"/><rect x="114" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.66s;"/><rect x="128" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.77s;"/><rect x="142" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.88s;"/><rect x="156" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 0.99s;"/><rect x="170" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 1.1s;"/><rect x="184" y="30" width="8" height="80" rx="2" fill="#1A1A1A" style="animation: bar 1.6s ease-in-out infinite 1.21s;"/></g>
+          <g>
+            <rect x="214" y="28" width="150" height="30" rx="8" fill="#FEF7E5" stroke="#1A1A1A" stroke-width="1.5" style="animation: pop 6s linear infinite 0.3s;"/>
+            <rect x="214" y="68" width="170" height="30" rx="8" fill="#5B8CFF" stroke="#1A1A1A" stroke-width="1.5" style="animation: pop 6s linear infinite 1.2s;"/>
+            <rect x="214" y="108" width="130" height="30" rx="8" fill="#FEF7E5" stroke="#1A1A1A" stroke-width="1.5" style="animation: pop 6s linear infinite 2.1s;"/>
+          </g>
+          <g stroke="#1A1A1A" stroke-width="1.5"><path d="M50 200 H350" fill="none"/>
+            <circle cx="50" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 2.8s;"/>
+            <circle cx="150" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 3.4s;"/>
+            <circle cx="250" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 4s;"/>
+            <circle cx="350" cy="200" r="9" fill="#CDF13B" style="animation: lit 6s linear infinite 4.6s;"/>
+          </g>
+          <g style="font-family: 'JetBrains Mono', monospace; font-size: 10px;" fill="#4A4845" text-anchor="middle"><text x="50" y="226">{{p3.t1}}</text><text x="150" y="226">{{p3.t2}}</text><text x="250" y="226">{{p3.t3}}</text><text x="350" y="226">{{p3.t4}}</text></g>
+        </svg></div>
+        <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B675F;">{{p3.num}}</div>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 32px; line-height: 1.12; letter-spacing: -0.02em;">{{p3.name}}</h3>
+          <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{p3.promise}}</p>
+          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.5; color: #1A1A1A;">
+              <sc-for list="{{p3.caps}}" as="c" hint-placeholder-count="5"><li style="display: flex; gap: 10px;"><span style="color: #5B8CFF;">+</span><span>{{c.t}}</span></li></sc-for>
+            </ul>
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; font-weight: 700; color: #0B0D0A; padding: 12px 16px; background: #CDF13B; border: 2px solid #111111; border-radius: 12px; box-shadow: 5px 5px 0 #111111; align-self: flex-start;">{{p3.result}}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="metodo" style="padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; padding-bottom: clamp(56px, 8vw, 112px);">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 32px 56px;">
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 20px; max-width: 640px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s3Eyebrow}}</span></div>
+      <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s3H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s3H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{s3Lead}}</p>
+      <a class="wbtn2" href="Metodologia.dc.html" style="align-self: flex-start; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; font-weight: 700; color: #0B0D0A; padding: 14px 22px; border: 2px solid #111111; border-radius: 10px; background: #CDF13B; box-shadow: 5px 5px 0 #111111; text-decoration: none;">{{mtCta}}</a>
+      </div>
+      <div style="flex: 1 1 320px; min-width: 0; max-width: 480px; margin: 0 auto; padding: 16px; border: 2px solid #111111; border-radius: 12px; box-shadow: 5px 5px 0 #111111; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px; box-sizing: border-box;"><svg class="fx" viewBox="0 0 400 270" role="img" aria-label="{{mtAlt}}" style="width: 100%; height: auto; display: block;"><path d="M8 222H132V162H252V102H392" fill="none" stroke="#111111" stroke-width="2" stroke-linejoin="round"/><path d="M281 52C262 -16 70 -6 46 184" fill="none" stroke="#9A968D" stroke-width="1.6" stroke-dasharray="5 5" style="animation: dash 3s linear infinite;"/><path d="M40 174L46 187L53 175" fill="none" stroke="#9A968D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><text x="150" y="22" fill="#6B675F" style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:400;">{{mtNx}}</text><rect x="12" y="196" width="17" height="17" rx="4" fill="#FEF7E5" stroke="#9A968D" stroke-width="1.6"/><rect x="12" y="196" width="17" height="17" rx="4" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: pop 7s ease-in-out 0.00s infinite;"/><path d="M16 204.5l3.6 3.6 6-7" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 0.00s infinite;"/><rect x="35" y="196" width="17" height="17" rx="4" fill="#FEF7E5" stroke="#9A968D" stroke-width="1.6"/><rect x="35" y="196" width="17" height="17" rx="4" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: pop 7s ease-in-out 0.35s infinite;"/><path d="M39 204.5l3.6 3.6 6-7" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 0.35s infinite;"/><rect x="58" y="196" width="17" height="17" rx="4" fill="#FEF7E5" stroke="#9A968D" stroke-width="1.6"/><rect x="58" y="196" width="17" height="17" rx="4" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: pop 7s ease-in-out 0.70s infinite;"/><path d="M62 204.5l3.6 3.6 6-7" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 0.70s infinite;"/><rect x="81" y="196" width="17" height="17" rx="4" fill="#FEF7E5" stroke="#9A968D" stroke-width="1.6"/><rect x="81" y="196" width="17" height="17" rx="4" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: pop 7s ease-in-out 1.05s infinite;"/><path d="M85 204.5l3.6 3.6 6-7" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 1.05s infinite;"/><rect x="104" y="196" width="17" height="17" rx="4" fill="#FEF7E5" stroke="#9A968D" stroke-width="1.6"/><rect x="104" y="196" width="17" height="17" rx="4" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: pop 7s ease-in-out 1.40s infinite;"/><path d="M108 204.5l3.6 3.6 6-7" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 1.40s infinite;"/><text x="10" y="240" fill="#111111" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;"><tspan fill="#9A968D" font-weight="400">01</tspan> <tspan style="text-transform:uppercase;letter-spacing:.08em">{{mtL1}}</tspan></text><text x="10" y="254" fill="#6B675F" style="font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:400;">{{mtK1}}</text><g style="animation: pop 7s ease-in-out 1.2s infinite;"><circle cx="132" cy="192" r="10" fill="#111111"/><path d="M127.5 192l3.2 3.2 5.8-6.4" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="142" y="116" fill="#1A1A1A" style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:400;">{{mtPv}}</text><rect x="142" y="124" width="32" height="32" rx="8" fill="#FEF7E5" stroke="#111111" stroke-width="2"/><rect x="151" y="133" width="14" height="14" rx="2" fill="none" stroke="#111111" stroke-width="2"/><path d="M155 129v4M161 129v4M155 147v4M161 147v4M147 137h4M147 143h4M165 137h4M165 143h4" stroke="#111" stroke-width="1.6" stroke-linecap="round"/><rect x="156" y="139" width="6" height="6" fill="#CDF13B" style="animation: ping 2.4s ease-out infinite;"/><rect x="184" y="132" width="14" height="14" rx="3" fill="#111111" style="animation: pop 7s ease-in-out 2.20s infinite;"/><path d="M187.5 139l2.8 2.8 4.4-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 2.20s infinite;"/><rect x="203" y="132" width="14" height="14" rx="3" fill="#111111" style="animation: pop 7s ease-in-out 2.70s infinite;"/><path d="M206.5 139l2.8 2.8 4.4-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 2.70s infinite;"/><rect x="222" y="132" width="14" height="14" rx="3" fill="#111111" style="animation: pop 7s ease-in-out 3.20s infinite;"/><path d="M225.5 139l2.8 2.8 4.4-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="animation: pop 7s ease-in-out 3.20s infinite;"/><text x="138" y="180" fill="#111111" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;"><tspan fill="#9A968D" font-weight="400">02</tspan> <tspan style="text-transform:uppercase;letter-spacing:.08em">{{mtL2}}</tspan></text><text x="138" y="194" fill="#6B675F" style="font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:400;">{{mtK2}}</text><g style="animation: pop 7s ease-in-out 3.8s infinite;"><circle cx="252" cy="132" r="10" fill="#111111"/><path d="M247.5 132l3.2 3.2 5.8-6.4" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g><g style="animation: float 4s ease-in-out infinite;"><rect x="262" y="52" width="34" height="34" rx="9" fill="#FEF7E5" stroke="#111111" stroke-width="2"/><rect x="271" y="62" width="16" height="12" rx="3" fill="none" stroke="#111" stroke-width="1.8"/><path d="M279 62v-4M275 68v1.5M283 68v1.5" stroke="#111" stroke-width="1.8" stroke-linecap="round"/><circle cx="279" cy="56" r="1.6" fill="#111"/></g><rect x="306" y="59" width="78" height="22" rx="11" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: pop 7s ease-in-out 4.6s infinite;"/><circle cx="318" cy="70" r="3.6" fill="none" stroke="#111" stroke-width="1.6"/><path d="M321 72l7 4M325 74.5l2-1.2" stroke="#111" stroke-width="1.6" stroke-linecap="round"/><text x="333" y="74" fill="#0B0D0A" style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;">{{mtTm}}</text><text x="258" y="120" fill="#111111" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;"><tspan fill="#9A968D" font-weight="400">03</tspan> <tspan style="text-transform:uppercase;letter-spacing:.08em">{{mtL3}}</tspan></text><text x="258" y="134" fill="#6B675F" style="font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:400;">{{mtK3}}</text><circle r="5" fill="#CDF13B" stroke="#111111" stroke-width="2"><animateMotion dur="7s" repeatCount="indefinite" path="M8 222H132V162H252V102H392" keyPoints="0;1;1" keyTimes="0;0.7;1" calcMode="linear"/></circle></svg></div>
+    </div>
+    <div style="position: relative; display: flex; flex-wrap: wrap; gap: 40px 32px;">
+      <sc-for list="{{stages}}" as="g" hint-placeholder-count="3">
+        <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; align-items: center; gap: 12px;"><span style="width: 18px; height: 18px; border-radius: 50%; background: #CDF13B; border: 1.5px solid #14161A; flex: none;"></span><span style="flex: 1; height: 2px; background-image: linear-gradient(100deg, #CDF13B, #5B8CFF);"></span></div>
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #6B675F;">{{g.dur}}</div>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 30px; letter-spacing: -0.02em;">{{g.title}}</h3>
+          <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #4A4845;">{{g.goal}}</p>
+          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5;">
+            <sc-for list="{{g.items}}" as="it" hint-placeholder-count="5"><li style="display: flex; gap: 10px;"><span style="color: #5B8CFF;">+</span><span>{{it.t}}</span></li></sc-for>
+          </ul>
+          <div style="margin-top: auto; padding-top: 14px; border-top: 1px solid #D9D2C3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5;"><span style="color: #6B675F;">{{exitLabel}}</span><br>{{g.exit}}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B675F;">{{s3Foot}}</div>
+  </div>
+  <div style="padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+    <div  style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s4Eyebrow}}</span></div>
+      <h2 style="margin: 0; color: inherit; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s4H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s4H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{s4Lead}}</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 24px;">
+      <sc-for list="{{donts}}" as="d" hint-placeholder-count="4">
+        <div style="flex: 1 1 400px; min-width: 0; border-top: 2px solid #111111; padding-top: 20px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true" style="flex: none;"><path d="M8 8 L28 28 M28 8 L8 28" stroke="#CDF13B" stroke-width="11" stroke-linecap="round" fill="none"/><path d="M8 8 L28 28 M28 8 L8 28" stroke="#111111" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+            <div style="font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 32px; letter-spacing: -0.02em; line-height: 1.15; text-decoration: line-through; text-decoration-color: #5B8CFF; text-decoration-thickness: 2px;">{{d.name}}</div>
+          </div>
+          <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #4A4845;">{{d.why}}</p>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 12px 40px; padding: 16px 20px; background: #F7EBD0; border-radius: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5;">
+      <sc-for list="{{principles}}" as="pr" hint-placeholder-count="2"><span>{{pr.t}}</span></sc-for>
+    </div>
+  </div>
+  <div id="planes" style="padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+    <div  style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s5Eyebrow}}</span></div>
+      <h2 style="margin: 0; color: inherit; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s5H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s5H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{s5Lead}}</p>
+    </div>
+    <div class="plgrid">
+      <sc-for list="{{plans}}" as="pl" hint-placeholder-count="3">
+        <div class="plcard" style="{{pl.cardStyle}}">
+          <sc-if value="{{pl.f1}}" hint-placeholder-val="{{false}}"><svg class="fx pf pf1" viewBox="0 0 280 110" width="100%" height="110" aria-hidden="true" style="display:block"><path d="M140 26V52M140 52L70 84M140 52L210 84" stroke="#5B8CFF" stroke-width="2" stroke-dasharray="5 5" fill="none" style="animation: dash 3s linear infinite;"/><circle class="a" cx="140" cy="20" r="12" fill="#CDF13B" stroke="#111" stroke-width="2"/><rect class="b" x="52" y="80" width="36" height="24" rx="4" fill="#F7EBD0" stroke="#111" stroke-width="2"/><path class="c" d="M210 78L228 104H192Z" fill="#CDF13B" stroke="#111" stroke-width="2" stroke-linejoin="round"/><circle cx="140" cy="20" r="12" fill="none" stroke="#5B8CFF" stroke-width="2" style="animation: ping 2.6s ease-out infinite;"/></svg></sc-if>
+          <sc-if value="{{pl.f2}}" hint-placeholder-val="{{false}}"><svg class="fx pf pf2" viewBox="0 0 280 110" width="100%" height="110" aria-hidden="true" style="display:block"><circle class="a" cx="140" cy="55" r="38" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="150 90" style="animation: spin 6s linear infinite;"/><circle class="d" cx="140" cy="55" r="38" fill="none" stroke="#5B8CFF" stroke-width="2" stroke-dasharray="4 8"/><rect class="b" x="122" y="37" width="36" height="36" rx="6" fill="#F7EBD0" stroke="#111" stroke-width="2"/><circle class="c" cx="60" cy="55" r="8" fill="#CDF13B" stroke="#111" stroke-width="2"/><circle class="e" cx="220" cy="55" r="8" fill="#CDF13B" stroke="#111" stroke-width="2"/></svg></sc-if>
+          <sc-if value="{{pl.f3}}" hint-placeholder-val="{{false}}"><svg class="fx pf pf3" viewBox="0 0 280 110" width="100%" height="110" aria-hidden="true" style="display:block"><g style="animation: float 4s ease-in-out infinite;"><path d="M140 9L180 32V78L140 101L100 78V32Z" fill="rgba(26,26,26,0.04)" stroke="#6B675F" stroke-width="2" stroke-linejoin="round"/><path d="M140 55L100 32M140 55L180 32M140 55V101" stroke="#6B675F" stroke-width="2" fill="none" stroke-linejoin="round"/><g class="in"><path d="M140 35L157 45L140 55L123 45Z" fill="#E6FA8A" stroke="#111" stroke-width="2" stroke-linejoin="round"/><path d="M123 45L140 55V75L123 65Z" fill="#CDF13B" stroke="#111" stroke-width="2" stroke-linejoin="round"/><path d="M140 55L157 45V65L140 75Z" fill="#9FC41F" stroke="#111" stroke-width="2" stroke-linejoin="round"/></g></g></svg></sc-if>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+            <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em;">{{pl.name}}</h3>
+            <span style="{{pl.tagStyle}}">{{pl.tag}}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 14px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5;">
+            <sc-for list="{{pl.rows}}" as="rw" hint-placeholder-count="5"><div style="padding-top: 12px; border-top: 1px solid #D9D2C3;"><span style="color: #6B675F; text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px;">{{rw.k}}</span><br><span style="font-family: 'Newsreader', Georgia, serif; font-size: 17px; line-height: 1.4;">{{rw.v}}</span></div></sc-for>
+          </div>
+          <a href="#auditoria" style="{{pl.ctaStyle}}">{{pl.cta}}</a>
+          <a class="stlink" href="{{pl.moreHref}}" style="align-self: flex-start; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #1A1A1A; text-decoration: underline; text-underline-offset: 4px; padding: 6px 0;">{{pl.more}}</a>
+          <sc-if value="{{pl.more2}}" hint-placeholder-val="{{false}}"><a class="stlink" href="{{pl.more2Href}}" style="align-self: flex-start; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #1A1A1A; text-decoration: underline; text-underline-offset: 4px; padding: 6px 0;">{{pl.more2}}</a></sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.6; padding: 16px 20px; border: 1px solid #D9D2C3; border-radius: 4px;">{{enterprise}}</div>
+  </div>
+  <div style="margin-top: clamp(56px, 8vw, 112px); background: #141216; color: #E8E4EF;">
+    <div style="padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px); max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+      <div  style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #A39FAD;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s6Eyebrow}}</span></div>
+      <h2 style="margin: 0; color: #FFFFFF; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s6H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s6H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #C9C5D2;">{{s6Lead}}</p>
+    </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 40px 64px; align-items: center;">
+        <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 28px;">
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #C9C5D2;"><label for="roi-h">{{roiLabelH}}</label><span style="color: #CDF13B;">{{hoursDisp}}</span></div>
+          <input id="roi-h" type="range" min="1" max="80" value="{{hours}}" onChange="{{onHours}}" style="width: 100%; accent-color: #CDF13B;">
+        </div>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #C9C5D2;"><label for="roi-p">{{roiLabelP}}</label><span style="color: #CDF13B;">{{peopleDisp}}</span></div>
+          <input id="roi-p" type="range" min="1" max="50" value="{{people}}" onChange="{{onPeople}}" style="width: 100%; accent-color: #CDF13B;">
+        </div>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #C9C5D2;"><label for="roi-c">{{roiLabelC}}</label><span style="color: #CDF13B;">{{costDisp}}</span></div>
+          <input id="roi-c" type="range" min="10" max="150" value="{{cost}}" onChange="{{onCost}}" style="width: 100%; accent-color: #CDF13B;">
+        </div>
+        </div>
+        <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #A39FAD;">{{roiMainLabel}}</div>
+          <div style="font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(34px, 7vw, 88px); line-height: 1; letter-spacing: -0.03em; color: #CDF13B; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;">{{roiMain}}</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 14px 32px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #C9C5D2;">
+            <sc-for list="{{roiStats}}" as="rs" hint-placeholder-count="5"><span>{{rs.t}}</span></sc-for>
+          </div>
+          <a href="#auditoria" style="align-self: flex-start; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; font-weight: 700; color: #0B0D0A; padding: 14px 22px; border: 2px solid #CDF13B; border-radius: 10px; background: #CDF13B; box-shadow: 5px 5px 0 #5B8CFF;">{{roiCta}}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+    <div  style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s7Eyebrow}}</span></div>
+      <h2 style="margin: 0; color: inherit; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s7H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s7H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{s7Lead}}</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 28px;">
+      <sc-for list="{{cases}}" as="cs" hint-placeholder-count="3">
+        <div style="flex: 1 1 300px; min-width: 0; background: #FEF7E5; border: 2px dashed #6B675F; border-radius: 12px; padding: 28px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #6B675F;"><span>{{cs.sector}}</span><span>{{sampleTag}}</span></div>
+          <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #4A4845;">{{cs.challenge}}</p>
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: auto;">
+            <sc-for list="{{cs.metrics}}" as="m2" hint-placeholder-count="2"><div style="font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 34px; letter-spacing: -0.02em; line-height: 1.1;">{{m2.v}} <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 400; font-size: 11.5px; letter-spacing: 0.06em; color: #6B675F;">{{m2.l}}</span></div></sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B675F;">{{casesNote}}</div>
+  </div>
+  <div id="auditoria" style="padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; padding-bottom: clamp(56px, 8vw, 112px);">
+    <div style="display: flex; flex-wrap: wrap; gap: 48px 64px; align-items: flex-start;">
+      <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 32px;">
+        <div  style="display: flex; flex-direction: column; gap: 20px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{s8Eyebrow}}</span></div>
+      <h2 style="margin: 0; color: inherit; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 4.5vw, 56px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{s8H2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{s8H2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{s8Lead}}</p>
+    </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.5;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B675F;">{{s8ListTitle}}</div>
+          <sc-for list="{{s8Items}}" as="si" hint-placeholder-count="5"><div style="display: flex; gap: 10px;"><span style="display: inline-flex; width: 18px; height: 18px; flex: none; align-items: center; justify-content: center; background: #CDF13B; border: 1.5px solid #111111; border-radius: 50%; font-size: 11px;">✓</span><span>{{si.t}}</span></div></sc-for>
+        </div>
+      </div>
+      <div style="flex: 1 1 380px; min-width: 0; background: #CDF13B; border: 2px solid #111111; border-radius: 12px; box-shadow: 5px 5px 0 #111111; padding: 28px; display: flex; flex-direction: column; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 6px;"><label for="f-name" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em;">{{fName}}</label><input id="f-name" type="text" style="width: 100%; box-sizing: border-box; padding: 12px; border: 2px solid #111111; border-radius: 8px; background: #FFFFFF; font-family: 'Newsreader', Georgia, serif; font-size: 17px;"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px;"><label for="f-mail" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em;">{{fMail}}</label><input id="f-mail" type="email" style="width: 100%; box-sizing: border-box; padding: 12px; border: 2px solid #111111; border-radius: 8px; background: #FFFFFF; font-family: 'Newsreader', Georgia, serif; font-size: 17px;"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px;"><label for="f-co" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em;">{{fCo}}</label><input id="f-co" type="text" style="width: 100%; box-sizing: border-box; padding: 12px; border: 2px solid #111111; border-radius: 8px; background: #FFFFFF; font-family: 'Newsreader', Georgia, serif; font-size: 17px;"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px;"><label for="f-op" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em;">{{fOp}}</label><textarea id="f-op" rows="3" style="width: 100%; box-sizing: border-box; padding: 12px; border: 2px solid #111111; border-radius: 8px; background: #FFFFFF; font-family: 'Newsreader', Georgia, serif; font-size: 17px; resize: vertical;">{{fOpDefault}}</textarea></div>
+        <button onClick="{{send}}" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 700; color: #FFFFFF; background: #111111; border: 2px solid #111111; border-radius: 10px; padding: 16px 22px; box-shadow: 4px 4px 0 #5B8CFF;">{{fCta}}</button>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #14161A;">{{fMicro}}</div>
+        <sc-if value="{{sent}}" hint-placeholder-val="{{false}}"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 700; padding: 12px; background: #FFFFFF; border: 2px solid #111111; border-radius: 8px;">{{fSent}}</div></sc-if>
+      </div>
+    </div>
+  </div>
+  <div style="background: #FEF7E5; border-top: 1px solid #D9D2C3;">
+    <div style="padding: 48px clamp(20px, 4vw, 48px) 28px; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 32px 64px; justify-content: space-between;">
+      <div style="display: flex; flex-direction: column; gap: 12px; max-width: 320px;">
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 18px; font-weight: 500;">labs<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #CDF13B; box-shadow: 0 0 0 1px #111111; margin: 0 2px;"></span>aileverest</div>
+        <div style="font-size: 16px; line-height: 1.5; color: #4A4845;">{{footTag}}</div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px;">hola@aileverest.com</div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px 32px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; max-width: 460px; align-content: flex-start;">
+        <sc-for list="{{footLinks}}" as="fl" hint-placeholder-count="8"><a href="#" style="padding: 8px 0; display: inline-block;">{{fl.label}}</a></sc-for>
+      </div>
+    </div>
+    <div style="padding: 16px clamp(20px, 4vw, 48px); border-top: 1px solid #D9D2C3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #6B675F; text-align: center;">{{copyright}}</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":860}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { lang: 'es', step: 0, count: 184302, hours: 12, people: 3, cost: 35, sent: false };
+  }
+  componentDidMount() {
+    this.timer = setInterval(() => {
+      const next = (this.state.step + 1) % 8;
+      this.setState({ step: next, count: next === 0 ? this.state.count + 1 : this.state.count });
+    }, 1100);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+
+  sectionVals2(en) {
+    const t = (a) => a.map((x) => ({ t: x }));
+    const loc = en ? 'en-US' : 'es-ES';
+    const fmt = (n) => Math.round(n).toLocaleString(loc, { useGrouping: 'always' });
+    const h = this.state.hours, pe = this.state.people, co = this.state.cost;
+    const annual = h * pe * co * 52;
+    const hrs = h * pe * 52;
+    const fte = (hrs / 2080).toFixed(1).replace('.', en ? '.' : ',');
+    const common = {
+      hours: h, people: pe, cost: co,
+      hoursDisp: String(h), peopleDisp: String(pe), costDisp: 'USD ' + co,
+      roiMain: 'USD ' + fmt(annual),
+      onHours: (e) => this.setState({ hours: Number(e.target.value) }),
+      onPeople: (e) => this.setState({ people: Number(e.target.value) }),
+      onCost: (e) => this.setState({ cost: Number(e.target.value) }),
+      send: () => this.setState({ sent: true }),
+      sent: this.state.sent,
+      planCard: 'display: flex; flex-direction: column; gap: 24px; padding: 28px; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px; border: 1px solid #D9D2C3; border-radius: 12px;'
+    };
+    const card = (feat) => feat
+      ? 'flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 28px; background: #FFFFFF; border: 2px solid #111111; border-radius: 12px; box-shadow: 6px 6px 0 #111111;'
+      : 'flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 28px; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px; border: 1px solid #D9D2C3; border-radius: 12px;';
+    const tag = (feat) => feat
+      ? "font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; padding: 5px 9px; background: #CDF13B; border: 2px solid #111111; border-radius: 8px; color: #0B0D0A; white-space: nowrap;"
+      : 'display: none;';
+    const cta = (feat) => feat
+      ? "margin-top: auto; align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 13.5px; font-weight: 700; color: #0B0D0A; padding: 14px 22px; border: 2px solid #111111; border-radius: 10px; background: #CDF13B; box-shadow: 5px 5px 0 #111111;"
+      : "margin-top: auto; align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 13.5px; color: #1A1A1A; text-decoration: underline; text-underline-offset: 5px; padding: 14px 0;";
+    const rows = (a) => a.map((x) => ({ k: x[0], v: x[1] }));
+    if (en) return { ...common,
+      s4Eyebrow: "04—What we don't do", s4H2a: "What we don't sell", s4H2b: 'says more than what we do.', s4Lead: 'We say no to four things, and that protects your budget.',
+      donts: [
+        { name: 'ChatGPT wrappers', why: '"Ask your docs" demos fall apart within weeks. If one prompt and a vector store solve your problem, we tell you in the audit and charge nothing more.' },
+        { name: 'Six-month strategy decks', why: 'We deliver working software. If a pilot cannot run on real data within three weeks, the problem is not ready for AI.' },
+        { name: 'Vendor lock-in', why: 'Prompts, agents, keys and repository are yours. Handover includes documentation and an on-call rotation. The retainer is optional.' },
+        { name: 'Per-seat pricing', why: 'We charge for the work (sprint, build or retainer), not for how many people use the result.' }
+      ],
+      principles: t(['we diagnose before we build: sometimes the real problem is another one', 'we stay: we measure adoption after we deliver']),
+      s5Eyebrow: '05—How to engage', s5H2a: 'Three ways to work with your team.', s5H2b: 'One engineering team behind them.', s5Lead: 'We meet you where you are and own the outcome, embedding senior experts in your team. Pick based on where you are stuck: deciding what to build, rescuing a pilot, or building the agents. Same engineering team, and your team owns what runs.',
+      plans: [
+        { name: 'Engineering-led advisory', more2: 'meet our methodology →', more2Href: 'Metodologia.dc.html', f1: true, tag: '', cardStyle: card(false), tagStyle: tag(false), ctaStyle: cta(false), cta: 'book a free consultation →', more: 'see process redesign →', moreHref: 'Rediseno.dc.html', rows: rows([['when', 'You need to decide what to build first and which stack to build it on'], ['duration', '2–5 weeks'], ['includes', 'Process mapping and redesign, AI readiness assessment, tech stack selection with a written ADR, team upskilling, security and compliance review'], ['team', 'AI Pod: a cross-functional pod that replaces a team of 8–12. AI executes, humans direct and validate'], ['price', 'One-time fee from USD [X]']]) },
+        { name: 'Stalled pilot recovery', f2: true, tag: '', cardStyle: card(false), tagStyle: tag(false), ctaStyle: cta(false), cta: 'book a free consultation →', more: 'see pilot rescue →', moreHref: 'Rescate.dc.html', rows: rows([['when', 'The pilot works in the demo but stalls in daily use'], ['duration', '2–4 weeks'], ['includes', 'Engineering audit and due diligence, hardening of prototypes and vibe-coded apps, performance and cost optimization, migration off vendor platforms'], ['team', 'Senior engineers embedded in your team, with your people owning what runs'], ['price', 'One-time fee from USD [X] · optional retainer']]) },
+        { name: 'Agentic AI engineering', f3: true, tag: 'start here', cardStyle: card(true), tagStyle: tag(true), ctaStyle: cta(true), cta: 'book a free consultation →', more: 'see agent development →', moreHref: 'Agentes.dc.html', rows: rows([['when', 'You know the workflow and want agents running in it'], ['duration', '1–2 weeks'], ['includes', 'Agent development, agentic architecture design, RAG with evals and guardrails, integration with your CRM, ERP and documents, MCP servers, 30-day warranty'], ['team', '1 Forward Deployed Engineer + 1 AI strategist: senior builders embedded in your team, finding and shipping value from Day 1'], ['price', 'One-time fee from USD [X] · retainer recommended']]) }
+      ],
+      enterprise: 'ENTERPRISE · continuous delivery with quarterly milestones, security and compliance review, dedicated team · annual retainer · let\'s talk →',
+      s6Eyebrow: '06—What it replaces', s6H2a: 'Put a number on your manual work.', s6H2b: 'Before you talk to us.', s6Lead: 'Move the sliders using a real workflow. The math is conservative: it excludes errors, response time and weekend coverage.',
+      roiLabelH: 'Hours per week on this workflow', roiLabelP: 'People running it', roiLabelC: 'Loaded hourly cost',
+      roiMainLabel: 'reclaimed per year',
+      roiStats: t([fmt(hrs) + ' hours a year', 'USD ' + fmt(annual / 4) + ' per quarter', 'USD ' + fmt(annual * 3) + ' over 3 years', fte + ' FTE freed', 'typical payback of a first agent: ~3 months']),
+      roiCta: 'send us this scenario →',
+      s7Eyebrow: '07—Results', s7H2a: 'Fewer promises.', s7H2b: 'Production numbers.', s7Lead: 'What happened after the agent went live.',
+      sampleTag: 'sample', casesNote: 'Placeholder cards: real cases will replace them at the end of the project.',
+      cases: [
+        { sector: '[Banking]', challenge: '[Migrate 10,000 pages of regulatory documentation]', metrics: [{ v: '[−99%]', l: 'manual work' }, { v: '[85%]', l: 'accuracy' }] },
+        { sector: '[Healthcare]', challenge: '[Speed up treatment planning]', metrics: [{ v: '[+35%]', l: 'efficiency' }, { v: '[−40%]', l: 'onboarding time' }] },
+        { sector: '[Fintech]', challenge: '[Cut cloud infrastructure cost]', metrics: [{ v: '[−60%]', l: 'monthly cost' }] }
+      ],
+      s8Eyebrow: '08—First step', s8H2a: 'Start with a 5-day audit.', s8H2b: 'One PDF. No decks.', s8Lead: 'We tell you whether AI is the right answer for your operation. If it is, we quote the build that same week. If it is not, we tell you that too.',
+      s8ListTitle: 'what you get', s8Items: t(['process map and its exceptions', 'workflows ranked by ROI', 'recommended architecture and stack', 'cost and timeline estimate', 'a clear yes or no']),
+      fName: 'Name', fMail: 'Work email', fCo: 'Company', fOp: 'Which operation eats the most hours?', fOpDefault: 'We route about 80 calls a day by hand…',
+      fCta: 'request the 5-day audit →', fMicro: 'no obligation · we reply within [24 business hours]', fSent: 'Thanks. This is a mockup: nothing was sent.',
+      footTag: 'Applied AI lab. Agents in production, in weeks.', footLinks: [{ label: 'services' }, { label: 'method' }, { label: 'plans' }, { label: 'results' }, { label: 'guides' }, { label: 'blog' }, { label: 'llms.txt' }, { label: 'contact' }],
+      copyright: '© 2026 labs.aileverest · [city, country]'
+    };
+    return { ...common,
+      s4Eyebrow: '04—Lo que no hacemos', s4H2a: 'Lo que no vendemos', s4H2b: 'dice más que lo que sí.', s4Lead: 'Decimos que no a cuatro cosas, y eso protege tu presupuesto.',
+      donts: [
+        { name: 'Wrappers de ChatGPT', why: 'Las demos de "pregúntale a tus documentos" se rompen en semanas. Si tu problema se resuelve con un prompt y una base vectorial, te lo decimos en la auditoría y no te cobramos más.' },
+        { name: 'Decks de estrategia de seis meses', why: 'Entregamos software que funciona. Si un piloto no puede correr con datos reales en tres semanas, el problema todavía no está listo para IA.' },
+        { name: 'Dependencia del proveedor', why: 'Los prompts, agentes, claves y repositorio son tuyos. El traspaso incluye documentación y guardia operativa. El retainer es opcional.' },
+        { name: 'Precio por usuario', why: 'Cobramos por el trabajo (sprint, construcción o retainer), no por cuántas personas usan el resultado.' }
+      ],
+      principles: t(['diagnosticamos antes de construir: a veces el problema real es otro', 'nos quedamos: medimos la adopción después de entregar']),
+      s5Eyebrow: '05—Cómo contratarnos', s5H2a: 'Tres formas de trabajar con tu equipo.', s5H2b: 'Un solo equipo de ingeniería detrás.', s5Lead: 'Te encontramos donde estás y respondemos por el resultado, integrando expertos senior en tu equipo. Elige según dónde estás atascado: decidir qué construir, rescatar un piloto o construir los agentes. Un mismo equipo de ingeniería, y tu equipo es dueño de lo que queda funcionando.',
+      plans: [
+        { name: 'Asesoría liderada por ingeniería', more2: 'conoce nuestra metodología →', more2Href: 'Metodologia.dc.html', f1: true, tag: '', cardStyle: card(false), tagStyle: tag(false), ctaStyle: cta(false), cta: 'reserva consultoría gratis →', more: 'ver rediseño de procesos →', moreHref: 'Rediseno.dc.html', rows: rows([['cuándo', 'Necesitas decidir qué construir primero y sobre qué stack'], ['duración', '2–5 semanas'], ['incluye', 'Mapeo y rediseño de procesos, evaluación de preparación para IA, selección de stack con ADR por escrito, capacitación del equipo, revisión de seguridad y cumplimiento'], ['equipo', 'AI Pod: un pod multifuncional que reemplaza a un equipo de 8–12. La IA ejecuta, los humanos dirigen y validan'], ['precio', 'Pago único desde USD [X]']]) },
+        { name: 'Rescate de pilotos atascados', f2: true, tag: '', cardStyle: card(false), tagStyle: tag(false), ctaStyle: cta(false), cta: 'reserva consultoría gratis →', more: 'ver rescate de piloto →', moreHref: 'Rescate.dc.html', rows: rows([['cuándo', 'El piloto funciona en la demo pero se atasca en el uso diario'], ['duración', '2–4 semanas'], ['incluye', 'Auditoría de ingeniería y due diligence, endurecimiento de prototipos y código vibe-coded, optimización de rendimiento y costo, migración fuera de plataformas de proveedor'], ['equipo', 'Ingenieros senior dentro de tu equipo, con tu gente como dueña de lo que queda funcionando'], ['precio', 'Pago único desde USD [X] · retainer opcional']]) },
+        { name: 'Ingeniería de agentes de IA', f3: true, tag: 'empieza aquí', cardStyle: card(true), tagStyle: tag(true), ctaStyle: cta(true), cta: 'reserva consultoría gratis →', more: 'ver desarrollo de agentes →', moreHref: 'Agentes.dc.html', rows: rows([['cuándo', 'Conoces el flujo y quieres agentes funcionando en él'], ['duración', '1–2 semanas'], ['incluye', 'Desarrollo de agentes, diseño de arquitectura agéntica, RAG con evals y guardrails, integración con tu CRM, ERP y documentos, servidores MCP, 30 días de garantía'], ['equipo', '1 Forward Deployed Engineer + 1 estratega de IA: constructores senior dentro de tu equipo, que encuentran y entregan valor desde el día 1'], ['precio', 'Pago único desde USD [X] · retainer recomendado']]) }
+      ],
+      enterprise: 'ENTERPRISE · entrega continua con hitos trimestrales, revisión de seguridad y cumplimiento, equipo dedicado · retainer anual · hablemos →',
+      s6Eyebrow: '06—Lo que reemplaza', s6H2a: 'Pon un número a tu operación manual.', s6H2b: 'Antes de hablar con nosotros.', s6Lead: 'Mueve los controles con los datos de un flujo real. El cálculo es conservador: no incluye errores, tiempos de respuesta ni cobertura de fin de semana.',
+      roiLabelH: 'Horas por semana en este flujo', roiLabelP: 'Personas que lo operan', roiLabelC: 'Costo por hora con cargas',
+      roiMainLabel: 'recuperables al año',
+      roiStats: t([fmt(hrs) + ' horas al año', 'USD ' + fmt(annual / 4) + ' por trimestre', 'USD ' + fmt(annual * 3) + ' en 3 años', fte + ' FTE liberados', 'retorno típico de un primer agente: ~3 meses']),
+      roiCta: 'envíanos este escenario →',
+      s7Eyebrow: '07—Resultados', s7H2a: 'Menos promesas.', s7H2b: 'Números de producción.', s7Lead: 'Lo que pasó después de que el agente entró en operación.',
+      sampleTag: 'ejemplo', casesNote: 'Tarjetas de ejemplo: los casos reales las reemplazan al final del proyecto.',
+      cases: [
+        { sector: '[Banca]', challenge: '[Migrar 10.000 páginas de documentación regulatoria]', metrics: [{ v: '[−99%]', l: 'trabajo manual' }, { v: '[85%]', l: 'precisión' }] },
+        { sector: '[Salud]', challenge: '[Acelerar la planificación de tratamientos]', metrics: [{ v: '[+35%]', l: 'eficiencia' }, { v: '[−40%]', l: 'tiempo de onboarding' }] },
+        { sector: '[Fintech]', challenge: '[Reducir el costo de infraestructura en la nube]', metrics: [{ v: '[−60%]', l: 'costo mensual' }] }
+      ],
+      s8Eyebrow: '08—Primer paso', s8H2a: 'Empieza con una auditoría de 5 días.', s8H2b: 'Un PDF. Sin decks.', s8Lead: 'Te decimos si la IA es la respuesta correcta para tu operación. Si lo es, cotizamos la construcción esa misma semana. Si no lo es, también te lo decimos.',
+      s8ListTitle: 'qué recibes', s8Items: t(['mapa del proceso y de sus excepciones', 'flujos priorizados por ROI', 'arquitectura recomendada y stack', 'estimación de costo y plazo', 'una recomendación clara de sí o no']),
+      fName: 'Nombre', fMail: 'Email de trabajo', fCo: 'Empresa', fOp: '¿Qué operación te quita más horas?', fOpDefault: 'Enrutamos unas 80 llamadas al día a mano…',
+      fCta: 'pide la auditoría de 5 días →', fMicro: 'sin obligación · respondemos en [24 h hábiles]', fSent: 'Gracias. Esto es una maqueta: no se envió nada.',
+      footTag: 'Laboratorio de IA aplicada. Agentes en producción, en semanas.', footLinks: [{ label: 'servicios' }, { label: 'método' }, { label: 'planes' }, { label: 'resultados' }, { label: 'guías' }, { label: 'blog' }, { label: 'llms.txt' }, { label: 'contacto' }],
+      copyright: '© 2026 labs.aileverest · [ciudad, país]'
+    };
+  }
+  sectionVals(en) {
+    const t = (a) => a.map((x) => ({ t: x }));
+    if (en) return {
+      mtEyebrow: 'Our methodology', mtH2a: 'Strategize, build, adopt.', mtH2b: 'Three gates.', mtLead: 'Every phase ends with a deliverable and a yes or a no. You move on only when the evidence supports it, and you can stop at any gate.', mtCta: 'meet our methodology →', mtChips: t(['01 strategize', '02 build', '03 adopt']), mtL1: 'strategize', mtK1: 'ranked plan', mtK2: 'real workloads', mtK3: 'ownership transfer', mtPv: 'Proof of Value', mtNx: 'next use case', mtTm: 'Your team', mtL2: 'build', mtL3: 'adopt', mtAlt: 'Three-step staircase: strategize, build and adopt, with an arc back to the next use case',
+      moveLabel: 'first move', lk1a: 'agentic process redesign →', lk1b: 'AI readiness assessment →', lk2: 'pilot rescue: audit, hardening, handover →', lk3: 'AI agent development →', exitLabel: 'exit decision',
+      s1Eyebrow: '01—Where it stalls', s1H2a: "AI doesn't fail for lack of ideas.", s1H2b: 'It stalls in three places.', s1Lead: 'Each stall has a different cause and a different first move. Find yours.',
+      stalls: [
+        { n: '01', title: 'Stuck in the plan.', cause: 'The vision is approved and nothing is live. Between strategy and a working system there is engineering nobody owns.', move: '5-day diagnosis → what to build first →' },
+        { n: '02', title: 'Stuck in the pilot.', cause: 'It works in the demo and breaks in daily operations: fragile prompts, no evals, no monitoring, costs nobody measures.', move: 'pilot rescue: audit and hardening →' },
+        { n: '03', title: 'Stuck in the expensive half.', cause: 'The simple work is automated. The valuable cross-team workflows still rely on exceptions and tribal knowledge.', move: 'agent engineering on that workflow →' }
+      ],
+      s2Eyebrow: '02—What we build', s2H2a: 'Three practices.', s2H2b: 'One production standard.', s2Lead: 'Every practice pairs strategic consulting with hands-on engineering. We start where the value is and finish where the usage is.',
+      p1: { num: 'Practice 01', name: 'AI & Intelligent Systems', promise: 'Agents and models that reason about your business and act inside your systems.', caps: t(['autonomous and multi-agent systems', 'RAG over your internal knowledge', 'production LLM integration and MCP servers', 'fine-tuning: performance, cost and control', 'predictive ML: forecasting, classification, optimization']), result: 'typical result: 70% less manual work in the workflow', alt: 'Sources feed an AI core that acts on three tools', l1: 'sources', l2: 'agent', l3: 'your tools' },
+      p2: { num: 'Practice 02', name: 'AI-Powered Product Engineering', promise: 'Products built with AI at the core, from prototype to production.', caps: t(['AI-native products, customer-facing or internal', 'prototype to production, MVP to market', 'hardening pilots and vibe-coded apps', 'data modernization as a trusted base for AI', 'agentic architecture, evals and security in the SDLC']), result: 'typical result: validated idea to release in 8 weeks', alt: 'A wireframe fills in and passes four release gates' },
+      p3: { num: 'Practice 03', name: 'Digital Customer Experience', promise: 'Experiences your customers notice: fast, personal and available 24/7.', caps: t(['voice and chat agents connected to your systems', 'agentic experience design: when AI acts, when a human does', 'discovery and experience strategy', 'legacy UX to modern CX', 'design systems']), result: 'typical result: 60% of requests resolved with no wait', alt: 'A voice wave becomes a chat across four touchpoints', t1: 'ask', t2: 'resolve', t3: 'confirm', t4: 'follow-up' },
+      s3Eyebrow: '03—How we work', s3H2a: 'Strategize, build, adopt.', s3H2b: 'In weeks, not quarters.', s3Lead: 'Three stages, each ending with a deliverable and a yes/no decision. Stop at any point without losing what you paid for.',
+      stages: [
+        { title: '01 Strategize', dur: '~1 week', goal: 'Know what to build first, and why.', items: t(['stakeholder interviews and process audit', 'written architecture decision (ADR)', 'cost and ROI estimate per workflow', 'organizational readiness score', 'prioritized, board-ready roadmap']), exit: 'yes or no, no obligation to continue' },
+        { title: '02 Build', dur: '2–5 weeks', goal: 'An agent running in production, not in a demo.', items: t(['pilot: one workflow, one team, real data', 'shadow run next to the current process', 'iteration until the team trusts the output', 'phased rollout with rollback paths', 'evals, monitoring, alerts and cost dashboard']), exit: 'pilot retro: does it go to production?' },
+        { title: '03 Adopt', dur: '30 days + optional', goal: 'It gets used, it scales, and it is measured.', items: t(['documentation written for the operator', 'team training', 'adoption KPIs tied to business value', 'control of cost and unsanctioned AI use', '30-day warranty']), exit: 'optional retainer or full handover' }
+      ],
+      s3Foot: 'small teams of senior engineers + AI agents under control · quality and safety gates at every stage'
+    };
+    return {
+      mtEyebrow: 'Nuestra metodología', mtH2a: 'Estrategizar, construir, adoptar.', mtH2b: 'Tres puertas.', mtLead: 'Cada fase termina con un entregable y un sí o un no. Avanzas solo si la evidencia lo justifica, y puedes parar en cualquier puerta.', mtCta: 'conoce nuestra metodología →', mtChips: t(['01 estrategizar', '02 construir', '03 adoptar']), mtL1: 'estrategizar', mtK1: 'plan priorizado', mtK2: 'cargas reales', mtK3: 'traspaso a tu equipo', mtPv: 'Prueba de valor', mtNx: 'siguiente caso de uso', mtTm: 'Tu equipo', mtL2: 'construir', mtL3: 'adoptar', mtAlt: 'Escalera de tres escalones: estrategizar, construir y adoptar, con un arco hacia el siguiente caso de uso',
+      moveLabel: 'primer movimiento', lk1a: 'rediseño agéntico de procesos →', lk1b: 'evaluación de preparación para IA →', lk2: 'rescate de piloto: auditoría, endurecimiento, traspaso →', lk3: 'desarrollo de agentes de IA →', exitLabel: 'decisión de salida',
+      s1Eyebrow: '01—Dónde se atasca', s1H2a: 'La IA no falla por falta de ideas.', s1H2b: 'Se atasca en tres lugares.', s1Lead: 'Cada atasco tiene una causa distinta y un primer movimiento distinto. Identifica el tuyo.',
+      stalls: [
+        { n: '01', title: 'En el plan.', cause: 'La visión está aprobada y nada está en producción. Entre la estrategia y un sistema funcionando hay ingeniería que nadie tiene asignada.', move: 'diagnóstico de 5 días → qué construir primero →' },
+        { n: '02', title: 'En el piloto.', cause: 'Funciona en la demo y se rompe en la operación diaria: prompts frágiles, sin evaluaciones, sin monitoreo, con costos que nadie mide.', move: 'rescate de piloto: auditoría y endurecimiento →' },
+        { n: '03', title: 'En la mitad cara.', cause: 'Lo simple ya está automatizado. Los flujos valiosos entre áreas siguen dependiendo de excepciones y conocimiento tácito.', move: 'ingeniería de agentes sobre ese flujo →' }
+      ],
+      s2Eyebrow: '02—Qué construimos', s2H2a: 'Tres prácticas.', s2H2b: 'Un mismo estándar de producción.', s2Lead: 'Cada práctica une consultoría estratégica e ingeniería práctica. Empezamos donde está el valor y terminamos donde está el uso.',
+      p1: { num: 'Práctica 01', name: 'AI & Intelligent Systems', promise: 'Agentes y modelos que razonan sobre tu negocio y actúan dentro de tus sistemas.', caps: t(['agentes autónomos y multiagente', 'RAG sobre tu conocimiento interno', 'integración de LLM en producción y servidores MCP', 'fine-tuning: rendimiento, costo y control', 'ML predictivo: forecasting, clasificación, optimización']), result: 'resultado típico: 70% menos trabajo manual en el flujo', alt: 'Fuentes alimentan un núcleo de IA que actúa sobre tres herramientas', l1: 'fuentes', l2: 'agente', l3: 'tus herramientas' },
+      p2: { num: 'Práctica 02', name: 'AI-Powered Product Engineering', promise: 'Productos que nacen con la IA en el centro, de prototipo a producción.', caps: t(['productos AI-native, para clientes o internos', 'del prototipo a producción, del MVP al mercado', 'endurecimiento de pilotos y código vibe-coded', 'modernización de datos como base para IA', 'arquitectura agéntica, evals y seguridad en el desarrollo']), result: 'resultado típico: de idea validada a release en 8 semanas', alt: 'Un wireframe se rellena y pasa cuatro compuertas de release' },
+      p3: { num: 'Práctica 03', name: 'Digital Customer Experience', promise: 'Experiencias que tus clientes notan: rápidas, personales y disponibles 24/7.', caps: t(['agentes de voz y chat conectados a tus sistemas', 'diseño de experiencia agéntica: cuándo actúa la IA y cuándo un humano', 'descubrimiento y estrategia de experiencia', 'migración de UX legacy a CX moderna', 'design systems']), result: 'resultado típico: 60% de consultas resueltas sin espera', alt: 'Una onda de voz se vuelve chat a lo largo de cuatro puntos de contacto', t1: 'consulta', t2: 'resolución', t3: 'confirmación', t4: 'seguimiento' },
+      s3Eyebrow: '03—Cómo trabajamos', s3H2a: 'Estrategizar, construir, adoptar.', s3H2b: 'En semanas, no en trimestres.', s3Lead: 'Tres etapas, cada una con un entregable y una decisión de sí o no al final. Puedes parar en cualquier punto sin perder lo que ya pagaste.',
+      stages: [
+        { title: '01 Estrategizar', dur: '~1 semana', goal: 'Saber qué construir primero y por qué.', items: t(['entrevistas con stakeholders y auditoría de procesos', 'decisión de arquitectura por escrito (ADR)', 'costo y ROI estimado por flujo', 'índice de preparación de la organización', 'roadmap priorizado listo para dirección']), exit: 'sí o no, sin obligación de seguir' },
+        { title: '02 Construir', dur: '2–5 semanas', goal: 'Un agente funcionando en producción, no en una demo.', items: t(['piloto: un flujo, un equipo, datos reales', 'ejecución en sombra junto al proceso actual', 'iteración hasta que el equipo confíe en el resultado', 'despliegue por fases con rollback', 'evals, monitoreo, alertas y panel de costos']), exit: 'retro del piloto: ¿pasa a producción?' },
+        { title: '03 Adoptar', dur: '30 días + opcional', goal: 'Que se use, que escale y que se mida.', items: t(['documentación escrita para quien opera', 'capacitación del equipo', 'KPIs de adopción ligados al valor de negocio', 'control de costos y de uso de IA no autorizado', '30 días de garantía']), exit: 'retainer opcional o traspaso completo' }
+      ],
+      s3Foot: 'equipos pequeños de seniors + agentes de IA bajo control · compuertas de calidad y seguridad en cada etapa'
+    };
+  }
+  renderVals() {
+    const en = this.state.lang === 'en';
+    const step = this.state.step;
+    const copy = en ? {
+      navItems: ['services', 'method', 'plans', 'results', 'contact'],
+      navCta: 'get your audit →',
+      eyebrow: '00—Applied AI lab',
+      h1a: 'AI that ', h1b: 'actually', h1c: ' reaches production.',
+      lead: 'Most AI projects end as a demo. At labs.aileverest we build systems that run every day on your real data: a diagnosis in 5 days and your first agent in production in 6 weeks.',
+      cta1: 'send us your most painful operation →', cta2: 'see how we work',
+      metrics: [{ value: '15+', label: 'agents in production' }, { value: '120k', label: 'decisions handled monthly' }, { value: '4 wks', label: 'median, diagnosis → live' }],
+      cardTitle: 'agent · invoice-reconciliation', cardLive: 'live',
+      names: ['invoice', 'extract', 'validate', 'policy', 'approve', 'ERP'],
+      details: ['PDF received · 1.2 MB', 'vendor, total, VAT', 'matches PO #4471', 'under the USD 5,000 limit', 'approved automatically', 'entry posted'],
+      counterLabel: 'decisions since v1', lastMin: 'last min',
+      prompt: 'type "audit" to start ↵',
+      nextHint: 'next: 01—where it stalls ↓', mockNote: 'hero mockup · sample figures'
+    } : {
+      navItems: ['servicios', 'método', 'planes', 'resultados', 'contacto'],
+      navCta: 'pide tu auditoría →',
+      eyebrow: '00—Laboratorio de IA aplicada',
+      h1a: 'La IA que ', h1b: 'sí', h1c: ' llega a producción.',
+      lead: 'La mayoría de los proyectos de IA terminan en una demo. En labs.aileverest construimos sistemas que operan cada día sobre tus datos reales: diagnóstico en 5 días y primer agente en producción en 6 semanas.',
+      cta1: 'envíanos tu operación más dolorosa →', cta2: 'ver cómo trabajamos',
+      metrics: [{ value: '15+', label: 'agentes en producción' }, { value: '120k', label: 'decisiones gestionadas al mes' }, { value: '4 sem', label: 'mediana, diagnóstico → producción' }],
+      cardTitle: 'agente · conciliación-de-facturas', cardLive: 'en vivo',
+      names: ['factura', 'extraer', 'validar', 'política', 'aprobar', 'ERP'],
+      details: ['PDF recibido · 1,2 MB', 'proveedor, total, IVA', 'coincide con orden #4471', 'dentro del límite de USD 5.000', 'aprobado automáticamente', 'asiento registrado'],
+      counterLabel: 'decisiones desde v1', lastMin: 'último min',
+      prompt: 'escribe "diagnóstico" para empezar ↵',
+      nextHint: 'siguiente: 01—dónde se atasca ↓', mockNote: 'maqueta del hero · cifras de ejemplo'
+    };
+    const base = 'display: flex; align-items: baseline; gap: 12px; padding: 7px 0;';
+    const steps = copy.names.map((name, i) => {
+      const done = i < step;
+      const running = i === step;
+      return {
+        name: name,
+        detail: copy.details[i],
+        mark: done ? '✓' : (running ? '●' : '○'),
+        rowStyle: base + 'color: ' + (done ? '#E8E4EF' : (running ? '#FFFFFF' : '#8A8594')) + ';',
+        markStyle: 'width: 14px; font-size: 12px; color: ' + (done ? '#CDF13B' : (running ? '#5B8CFF' : '#8A8594')) + ';',
+        detailStyle: 'font-size: 11.5px; color: #A39FAD; opacity: ' + (i <= step ? '1' : '0') + ';'
+      };
+    });
+    const pct = Math.min(100, Math.round((step / 6) * 100));
+    const activeBtn = 'border: 0; padding: 12px 15px; background: #1A1A1A; color: #FFF6E6; font-family: inherit; font-size: inherit;';
+    const idleBtn = 'border: 0; padding: 12px 15px; background: transparent; color: #4A4845; font-family: inherit; font-size: inherit;';
+    return {
+      navItems: copy.navItems.map((l) => ({ label: l })),
+      ...this.sectionVals(en), stall1: this.sectionVals(en).stalls[0], stall2: this.sectionVals(en).stalls[1], stall3: this.sectionVals(en).stalls[2],
+      ...this.sectionVals2(en),
+      navCta: copy.navCta, eyebrow: copy.eyebrow,
+      h1a: copy.h1a, h1b: copy.h1b, h1c: copy.h1c,
+      lead: copy.lead, cta1: copy.cta1, cta2: copy.cta2,
+      metrics: copy.metrics,
+      cardTitle: copy.cardTitle, cardLive: copy.cardLive,
+      steps: steps,
+      barStyle: 'height: 2px; width: ' + pct + '%; background-image: linear-gradient(100deg, #CDF13B, #5B8CFF);',
+      counter: this.state.count.toLocaleString(en ? 'en-US' : 'es-ES', { useGrouping: true }).replace(/ /g, '.'),
+      counterLabel: copy.counterLabel, lastMin: copy.lastMin,
+      prompt: copy.prompt, nextHint: copy.nextHint, mockNote: copy.mockNote,
+      esStyle: en ? idleBtn : activeBtn,
+      enStyle: en ? activeBtn : idleBtn,
+      setEs: () => this.setState({ lang: 'es' }),
+      setEn: () => this.setState({ lang: 'en' })
+    };
+  }
+}
+</script>
+</body>
+</html>

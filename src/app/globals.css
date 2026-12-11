@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #fff6e6;
+  --paper-2: #f7ebd0;
+  --card: #fef7e5;
+  --ink: #1a1a1a;
+  --ink-2: #4a4845;
+  --muted: #6b675f;
+  --line: #d9d2c3;
+  --night: #141216;
+  --accent: #cdf13b;
+  --focus: #5b8cff;
+  --frame: #111111;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-night: var(--night);
+  --color-accent: var(--accent);
+  --color-focus: var(--focus);
+  --color-frame: var(--frame);
+  --font-display: var(--font-fraunces);
+  --font-body: var(--font-newsreader);
+  --font-mono: var(--font-jetbrains);
+  --shadow-hard: 5px 5px 0 #111111;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-newsreader), serif;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

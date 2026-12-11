@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Desarrollo de agentes de IA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500..700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A4845;text-decoration:none}
+a:hover{color:#1A1A1A}
+button{font:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid #5B8CFF;outline-offset:3px}
+@keyframes dash{to{stroke-dashoffset:-100}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+@keyframes lit{0%,12%{fill:#F7EBD0}28%,86%{fill:#CDF13B}100%{fill:#F7EBD0}}
+@keyframes pop{0%,10%{opacity:0}24%,86%{opacity:1}100%{opacity:0}}
+@keyframes fade{0%,20%{opacity:1}50%,85%{opacity:.12}100%{opacity:1}}
+@keyframes rise{0%,25%{opacity:0}50%,85%{opacity:1}100%{opacity:0}}
+@keyframes grow{0%{transform:scaleX(.08)}55%,100%{transform:scaleX(1)}}
+@keyframes shrink{0%,20%{transform:scaleX(1)}60%,100%{transform:scaleX(.36)}}
+@keyframes travel{0%{transform:translateX(0)}100%{transform:translateX(var(--d,240px))}}
+@keyframes ping{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@keyframes hop{0%,12%{transform:translate(0,0)}33%,45%{transform:translate(180px,0)}66%,78%{transform:translate(90px,60px)}100%{transform:translate(0,0)}}
+.fx *{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:reduce){.fx *{animation:none!important}}
+</style>
+</helmet>
+<div style="background: #FFF6E6; color: #1A1A1A; font-family: 'Newsreader', Georgia, serif; display: flex; flex-direction: column; overflow-x: clip;">
+
+  <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 14px clamp(20px, 4vw, 48px); border-bottom: 1px solid #D9D2C3;">
+    <a href="Main.dc.html" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px; font-weight: 500; color: #1A1A1A; padding: 10px 0;">labs<span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #CDF13B; box-shadow: 0 0 0 1px #111111; margin: 0 2px;"></span>aileverest</a>
+    <a href="Main.dc.html" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; padding: 10px 0;">{{navBack}}</a>
+    <div style="display: flex; align-items: center; gap: 20px;">
+      <div style="display: flex; border: 1px solid #D9D2C3; border-radius: 4px; overflow: hidden; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px;">
+        <button onClick="{{setEs}}" style="{{esStyle}}">ES</button>
+        <button onClick="{{setEn}}" style="{{enStyle}}">EN</button>
+      </div>
+      <a href="Main.dc.html" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; letter-spacing: 0.04em; color: #0B0D0A; font-weight: 700; padding: 10px 16px; border: 2px solid #111111; border-radius: 10px; background: #CDF13B; box-shadow: 3px 3px 0 #111111;">{{navCta}}</a>
+    </div>
+  </div>
+
+  <div style="padding: clamp(40px, 6vw, 72px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto;">
+    <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em; color: #6B675F; padding-bottom: 28px;">{{crumb}}</div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 48px 64px;">
+      <div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+        <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{eyebrow}}</span></div>
+        <h1 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(40px, 6vw, 80px); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance;">{{h1a}}<span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{h1b}}</span></h1>
+        <p style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 24px; line-height: 1.3; letter-spacing: -0.01em;">{{sub}}</p>
+        <p style="margin: 0; max-width: 540px; font-size: 19px; line-height: 1.5; color: #4A4845;">{{body}}</p>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px;">
+          <a href="#cierre" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; font-weight: 700; color: #0B0D0A; padding: 14px 22px; border: 2px solid #111111; border-radius: 10px; background: #CDF13B; box-shadow: 5px 5px 0 #111111;">{{cta1}}</a>
+          <a href="#como" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; color: #1A1A1A; text-decoration: underline; text-underline-offset: 5px; padding: 12px 0;">{{cta2}}</a>
+        </div>
+      </div>
+      <div class="fx" style="flex: 1 1 340px; min-width: 0; max-width: 520px; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px; border: 2px solid #111111; border-radius: 12px; box-shadow: 5px 5px 0 #111111; padding: 20px;"><svg viewBox="0 0 400 280" role="img" aria-label="{{svgAlt}}" style="width: 100%; height: auto; display: block;"><rect x="20" y="70" width="76" height="60" rx="6" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: lit 8s linear infinite 0.0s;"/><text x="58" y="105" text-anchor="middle" fill="#4A4845" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;" >{{s1}}</text><path d="M100 100 h8 m-4 -4 l4 4 l-4 4" stroke="#1A1A1A" stroke-width="1.5" fill="none" stroke-linecap="round"/><rect x="112" y="70" width="76" height="60" rx="6" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: lit 8s linear infinite 1.4s;"/><text x="150" y="105" text-anchor="middle" fill="#4A4845" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;" >{{s2}}</text><path d="M192 100 h8 m-4 -4 l4 4 l-4 4" stroke="#1A1A1A" stroke-width="1.5" fill="none" stroke-linecap="round"/><rect x="204" y="70" width="76" height="60" rx="6" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: lit 8s linear infinite 2.8s;"/><text x="242" y="105" text-anchor="middle" fill="#4A4845" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;" >{{s3}}</text><path d="M284 100 h8 m-4 -4 l4 4 l-4 4" stroke="#1A1A1A" stroke-width="1.5" fill="none" stroke-linecap="round"/><rect x="296" y="70" width="76" height="60" rx="6" fill="#CDF13B" stroke="#111111" stroke-width="2" style="animation: lit 8s linear infinite 4.2s;"/><text x="334" y="105" text-anchor="middle" fill="#4A4845" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;" >{{s4}}</text><rect x="20" y="176" width="112" height="32" rx="16" fill="#FEF7E5" stroke="#111111" stroke-width="2" style="animation: lit 8s linear infinite 5.0s;"/><text x="76" y="196" text-anchor="middle" fill="#4A4845" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;" >{{s5}}</text><rect x="144" y="176" width="112" height="32" rx="16" fill="#FEF7E5" stroke="#111111" stroke-width="2" style="animation: lit 8s linear infinite 5.6s;"/><text x="200" y="196" text-anchor="middle" fill="#4A4845" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;" >{{s6}}</text><rect x="268" y="176" width="112" height="32" rx="16" fill="#FEF7E5" stroke="#111111" stroke-width="2" style="animation: lit 8s linear infinite 6.2s;"/><text x="324" y="196" text-anchor="middle" fill="#4A4845" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;" >{{s7}}</text><g stroke="#5B8CFF" stroke-width="2.5" fill="none" stroke-linecap="round"><path d="M20 250 H380" pathLength="100" stroke-dasharray="14 86" style="animation: dash 3s linear infinite;"/></g></svg></div>
+    </div>
+  </div>
+
+  <div style="padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 40px;">
+    <div style="display: flex; flex-direction: column; gap: 16px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{whyEyebrow}}</span></div>
+      <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(30px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{whyH2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{whyH2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{whyLead}}</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 24px;">
+      <sc-for list="{{why}}" as="w" hint-placeholder-count="3">
+        <div style="flex: 1 1 300px; min-width: 0; background-color: #FEF7E5; background-image: radial-gradient(#E6D9BC 1px, transparent 1px); background-size: 16px 16px; border: 1px solid #D9D2C3; border-radius: 4px; padding: 28px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #6B675F;">{{w.n}}</div>
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #6B675F;">{{whyCol1}}</div>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em;">{{w.p}}</h3>
+          <div style="margin-top: auto; padding-top: 14px; border-top: 1px solid #D9D2C3;"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #6B675F; padding-bottom: 6px;">{{whyCol2}}</div><div style="font-size: 17px; line-height: 1.5; color: #4A4845;">{{w.f}}</div></div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div id="como" style="padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 40px;">
+    <div style="display: flex; flex-direction: column; gap: 16px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{howEyebrow}}</span></div>
+      <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(30px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{howH2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{howH2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{howLead}}</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 40px 32px;">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; align-items: center; gap: 12px;"><span style="display: inline-flex; width: 34px; height: 34px; flex: none; align-items: center; justify-content: center; background: #CDF13B; border: 2px solid #111111; border-radius: 50%; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 700;">{{s.n}}</span><span style="flex: 1; height: 2px; background-image: linear-gradient(100deg, #CDF13B, #5B8CFF);"></span></div>
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em;">{{s.t}}</h3>
+          <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #4A4845;">{{s.b}}</p>
+          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5;">
+            <sc-for list="{{s.i}}" as="it" hint-placeholder-count="3"><li style="display: flex; gap: 10px;"><span style="color: #5B8CFF;">+</span><span>{{it.t}}</span></li></sc-for>
+          </ul>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 40px;">
+    <div style="display: flex; flex-direction: column; gap: 16px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{xEyebrow}}</span></div>
+      <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(30px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{xH2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{xH2b}}</span></h2>
+      <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #4A4845;">{{xLead}}</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 20px;">
+      <sc-for list="{{x}}" as="c" hint-placeholder-count="4">
+        <div style="flex: 1 1 250px; min-width: 0; background: #FEF7E5; border: 2px solid #111111; border-radius: 12px; box-shadow: 4px 4px 0 #111111; padding: 24px; display: flex; flex-direction: column; gap: 10px;">
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 22px; line-height: 1.2; letter-spacing: -0.01em;">{{c.t}}</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.45; color: #4A4845;">{{c.b}}</p>
+          <div style="margin-top: auto; padding-top: 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #6B675F; line-height: 1.5;">{{c.n}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 40px;">
+    <div style="display: flex; flex-direction: column; gap: 16px; max-width: 760px;">
+      <div style="display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;"><span style="width: 28px; height: 2px; background: #5B8CFF;"></span><span>{{waysEyebrow}}</span></div>
+      <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(30px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance;">{{waysH2a}} <span style="font-style: italic; background: #CDF13B; color: #0B0D0A; font-weight: 700; padding: 0 0.12em 0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone;">{{waysH2b}}</span></h2>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 24px;">
+      <sc-for list="{{ways}}" as="wy" hint-placeholder-count="3">
+        <div style="flex: 1 1 260px; min-width: 0; border-top: 2px solid #111111; padding-top: 18px; display: flex; flex-direction: column; gap: 10px;">
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 26px; letter-spacing: -0.02em;">{{wy.t}}</h3>
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.55;"><span style="color: #6B675F;">{{waysWhen}}</span> {{wy.w}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 40px;">
+    <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;">{{faqEyebrow}}</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 28px 48px;">
+      <sc-for list="{{faq}}" as="f" hint-placeholder-count="4">
+        <div style="flex: 1 1 400px; min-width: 0; padding-top: 16px; border-top: 1px solid #D9D2C3; display: flex; flex-direction: column; gap: 8px;">
+          <h3 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 21px; line-height: 1.25;">{{f.q}}</h3>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #4A4845;">{{f.a}}</p>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div id="cierre" style="padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto;">
+    <div style="background: #CDF13B; border: 2px solid #111111; border-radius: 12px; box-shadow: 5px 5px 0 #111111; padding: clamp(28px, 5vw, 56px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px 48px;">
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 12px;">
+        <h2 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(30px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.025em; color: #0B0D0A; text-wrap: balance;">{{closeH2a}} <em>{{closeH2b}}</em></h2>
+        <p style="margin: 0; font-size: 19px; line-height: 1.5; color: #14161A;">{{closeLead}}</p>
+      </div>
+      <a href="Main.dc.html" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 700; color: #FFFFFF; background: #111111; border: 2px solid #111111; border-radius: 10px; padding: 16px 22px; box-shadow: 5px 5px 0 #5B8CFF;">{{closeCta}}</a>
+    </div>
+  </div>
+
+  <div style="padding: 48px clamp(20px, 4vw, 48px) 0; max-width: 1244px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;">
+    <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #6B675F;">{{relEyebrow}}</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px 32px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px;">
+      <sc-for list="{{related}}" as="r" hint-placeholder-count="3"><a href="{{r.h}}" style="color: #1A1A1A; text-decoration: underline; text-underline-offset: 5px; padding: 8px 0;">{{r.l}}</a></sc-for>
+    </div>
+  </div>
+
+  <div style="margin-top: 56px; background: #FEF7E5; border-top: 1px solid #D9D2C3; padding: 20px clamp(20px, 4vw, 48px); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #6B675F; text-align: center;">{{foot}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { lang: 'es' };
+  }
+  data() {
+    return {"es": {"crumb": "Dónde se atasca / Desarrollo de agentes de IA", "eyebrow": "Atasco 03 · En la mitad cara", "h1a": "Desarrollo de ", "h1b": "agentes de IA", "sub": "Tus procesos, rediseñados para agentes.", "body": "Quitamos trabajo manual de un flujo, probamos cada agente con tus datos contra un objetivo acordado antes de construir, y el código y la lógica de decisión son tuyos por contrato.", "cta1": "pide una consulta gratuita →", "cta2": "ver resultados", "whyEyebrow": "Por qué se atascan los agentes", "whyH2a": "Tres formas", "whyH2b": "de quedarse a medias.", "whyLead": "Y cómo cambiamos cada una.", "whyCol1": "problema", "whyCol2": "respuesta", "why": [{"n": "01", "p": "Un agente pegado a un flujo viejo.", "f": "Primero rediseñamos el trabajo y después construimos el agente."}, {"n": "02", "p": "Un piloto que termina en demo, sin decisión.", "f": "Una prueba de valor que termina en sí o no, medida contra un umbral acordado."}, {"n": "03", "p": "Lógica encerrada en la plataforma de un proveedor.", "f": "El código y la lógica son tuyos, y el modelo se puede cambiar."}], "howEyebrow": "Cómo trabajamos", "howH2a": "Rediseñar, construir,", "howH2b": "y que sea tuyo.", "howLead": "Tres pasos con el mismo equipo de ingeniería.", "steps": [{"n": "01", "t": "Proceso rediseñado", "b": "Las reglas fijas quedan como código y las personas conservan el criterio.", "i": ["reglas fijas verificadas en código", "personas en juicio y excepciones", "umbral de éxito acordado"]}, {"n": "02", "t": "Construido con piezas probadas", "b": "Usamos componentes que ya operamos en producción.", "i": ["evaluación contra tus datos", "monitoreo y trazas desde el inicio", "integración con tus sistemas"]}, {"n": "03", "t": "Soberano por diseño", "b": "Corre en tu entorno, sin licencia de plataforma.", "i": ["modelo alojado o de pesos abiertos", "tu nube o tu infraestructura", "código y datos en tu poder"]}], "xEyebrow": "Elige la arquitectura", "xH2a": "No todo problema", "xH2b": "necesita un agente.", "xLead": "Cuatro opciones, y cuándo conviene cada una.", "x": [{"t": "Un agente", "b": "Conviene cuando el flujo tiene un solo responsable y pasos claros.", "n": "cuidado: se vuelve frágil si el flujo crece"}, {"t": "Un equipo de agentes", "b": "Conviene cuando hay roles distintos que coordinar.", "n": "cuidado: más piezas, más costo de operar"}, {"t": "RAG sobre tus documentos", "b": "Conviene cuando la respuesta ya existe en tu conocimiento.", "n": "cuidado: no actúa, solo responde"}, {"t": "Chatbot", "b": "Conviene para consultas simples de un solo turno.", "n": "cuidado: no resuelve procesos de varios pasos"}], "waysEyebrow": "Formas de empezar", "waysH2a": "Cuatro puertas", "waysH2b": "de entrada.", "waysLead": "", "ways": [{"t": "Empezar con un flujo", "w": "quieres probar con una sola operación, con umbral de éxito acordado primero."}, {"t": "Rediseño y construcción", "w": "ya sabes el flujo y quieres llegar a producción."}, {"t": "Rescate de piloto", "w": "tienes un piloto que funciona en demo y no en la operación."}, {"t": "Asesoría de ingeniería", "w": "necesitas decidir qué construir primero y con qué stack."}], "faq": [{"q": "¿Qué incluye el desarrollo de un agente?", "a": "Rediseño del flujo, construcción, evaluación con tus datos, despliegue y traspaso."}, {"q": "¿Un agente o varios?", "a": "Depende del flujo. Empezamos con la opción más simple que cumpla el umbral."}, {"q": "¿De quién es el código?", "a": "Tuyo, por contrato, junto con la lógica de decisión."}, {"q": "¿Pueden correrlo en nuestra infraestructura?", "a": "Sí. Es el modo por defecto: tu nube o tu servidor."}], "closeH2a": "Prueba un flujo", "closeH2b": "con tus datos.", "closeLead": "Reserva una consulta y definimos juntos el umbral de éxito.", "closeCta": "pide una consulta gratuita →", "related": [{"l": "Rediseño de procesos agéntico →", "h": "Rediseno.dc.html"}, {"l": "Evaluación de preparación para IA →", "h": "Preparacion.dc.html"}, {"l": "Rescate de pilotos →", "h": "Rescate.dc.html"}], "navBack": "← volver a la landing", "navCta": "pide tu auditoría →", "waysWhen": "ideal cuando", "faqEyebrow": "Preguntas frecuentes", "relEyebrow": "Sigue explorando", "foot": "© 2026 labs.aileverest · [ciudad, país]", "svgAlt": "De proceso tal cual a rediseñado, construido y soberano; tu código, tus datos, tu lógica", "s1": "tal cual", "s2": "rediseñado", "s3": "construido", "s4": "soberano", "s5": "tu código", "s6": "tus datos", "s7": "tu lógica"}, "en": {"crumb": "Where it stalls / AI agent development", "eyebrow": "Stall 03 · Stuck in the expensive half", "h1a": "AI agent ", "h1b": "development", "sub": "Your processes, redesigned for agents.", "body": "We remove manual work from one workflow, test each agent on your data against a target agreed before building, and the code and decision logic are yours by contract.", "cta1": "book a free consultation →", "cta2": "see results", "whyEyebrow": "Why agents stall", "whyH2a": "Three ways", "whyH2b": "to end up half-done.", "whyLead": "And how we change each one.", "whyCol1": "problem", "whyCol2": "answer", "why": [{"n": "01", "p": "An agent bolted onto an old workflow.", "f": "We redesign the work first and build the agent after."}, {"n": "02", "p": "A pilot that ends as a demo, with no decision.", "f": "A proof of value that ends in yes or no, measured against an agreed threshold."}, {"n": "03", "p": "Logic locked inside a vendor platform.", "f": "The code and logic are yours, and the model can be swapped."}], "howEyebrow": "How we work", "howH2a": "Redesign, build,", "howH2b": "and make it yours.", "howLead": "Three steps with the same engineering team.", "steps": [{"n": "01", "t": "Process redesigned", "b": "Fixed rules become code and people keep the judgment.", "i": ["fixed rules verified in code", "people on judgment and exceptions", "agreed success threshold"]}, {"n": "02", "t": "Built with proven parts", "b": "We use components we already run in production.", "i": ["evaluation against your data", "monitoring and traces from the start", "integration with your systems"]}, {"n": "03", "t": "Sovereign by design", "b": "It runs in your environment, with no platform license.", "i": ["hosted or open-weight model", "your cloud or your infrastructure", "code and data in your hands"]}], "xEyebrow": "Choose the architecture", "xH2a": "Not every problem", "xH2b": "needs an agent.", "xLead": "Four options, and when each one fits.", "x": [{"t": "One agent", "b": "Fits when the flow has a single owner and clear steps.", "n": "watch out: gets brittle as the flow grows"}, {"t": "A team of agents", "b": "Fits when different roles need coordinating.", "n": "watch out: more parts, more to operate"}, {"t": "RAG over your documents", "b": "Fits when the answer already exists in your knowledge.", "n": "watch out: it answers, it does not act"}, {"t": "Chatbot", "b": "Fits simple single-turn questions.", "n": "watch out: it does not solve multi-step processes"}], "waysEyebrow": "Ways to start", "waysH2a": "Four doors", "waysH2b": "in.", "waysLead": "", "ways": [{"t": "Start with one workflow", "w": "you want to test one operation, with the success threshold agreed first."}, {"t": "Redesign and build", "w": "you know the workflow and want to reach production."}, {"t": "Pilot rescue", "w": "you have a pilot that works in the demo and not in operations."}, {"t": "Engineering advisory", "w": "you need to decide what to build first and on which stack."}], "faq": [{"q": "What does building an agent include?", "a": "Workflow redesign, build, evaluation on your data, deployment and handover."}, {"q": "One agent or several?", "a": "It depends on the workflow. We start with the simplest option that meets the threshold."}, {"q": "Who owns the code?", "a": "You do, by contract, along with the decision logic."}, {"q": "Can you run it on our infrastructure?", "a": "Yes. It is the default: your cloud or your server."}], "closeH2a": "Test one workflow", "closeH2b": "on your own data.", "closeLead": "Book a consultation and we set the success threshold together.", "closeCta": "book a free consultation →", "related": [{"l": "Agentic process redesign →", "h": "Rediseno.dc.html"}, {"l": "AI readiness assessment →", "h": "Preparacion.dc.html"}, {"l": "Pilot rescue →", "h": "Rescate.dc.html"}], "navBack": "← back to the landing", "navCta": "get your audit →", "waysWhen": "best when", "faqEyebrow": "Frequently asked", "relEyebrow": "Keep exploring", "foot": "© 2026 labs.aileverest · [city, country]", "svgAlt": "From as-is to redesigned, built and sovereign; your code, your data, your logic", "s1": "as-is", "s2": "redesigned", "s3": "built", "s4": "sovereign", "s5": "your code", "s6": "your data", "s7": "your logic"}};
+  }
+  renderVals() {
+    const en = this.state.lang === 'en';
+    const d = this.data()[en ? 'en' : 'es'];
+    const on = 'border: 0; padding: 12px 15px; background: #1A1A1A; color: #FFF6E6; font-family: inherit; font-size: inherit;';
+    const off = 'border: 0; padding: 12px 15px; background: transparent; color: #4A4845; font-family: inherit; font-size: inherit;';
+    const wrap = (a) => a.map((x) => ({ t: x }));
+    return {
+      ...d,
+      steps: d.steps.map((s) => ({ ...s, i: wrap(s.i) })),
+      esStyle: en ? off : on,
+      enStyle: en ? on : off,
+      setEs: () => this.setState({ lang: 'es' }),
+      setEn: () => this.setState({ lang: 'en' })
+    };
+  }
+}
+</script>
+</body>
+</html>
