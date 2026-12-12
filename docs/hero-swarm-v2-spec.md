@@ -714,3 +714,121 @@ este documento queda completo. Plan de implementación:
 8. Pendiente aparte (no bloquea el código): contenido real de las etiquetas de
    `OUTPUT_POINTS` y de las métricas — cris las da cuando las tenga, se usan
    placeholders explícitos mientras tanto (mismo criterio ya establecido en §8/§10.3).
+
+## 12. "Antes" como workflow vivo + pausa de observación de 5s (NUEVO, pendiente de aprobación — no implementado)
+
+Cris corrigió la secuencia de v3 (§11.1) y pidió, además, que el diagrama "antes" sea
+técnicamente más rico, pegando un prompt extenso de referencia (dirigido originalmente
+a "Claude Opus 5") junto con una imagen de referencia (composición 2×2 de 4 ilustraciones
+de workflow con cuello de botella — ventas, marketing, soporte, logística — que sirve
+solo como referencia de ESTILO, no para reproducir 4 paneles).
+
+**12.0 El mensaje llegó cortado.** El prompt pegado corta a mitad de frase ("*...el SVG
+debe permanecer como DOM manipulable para poder seleccionar nodos, actualizar
+conectores, mover partículas y modificar...*"), justo antes de lo que parece ser el
+detalle de modelo de datos/loop de animación/controles. Si había más texto después de
+ese punto, pégamelo antes de que empiece a implementar — podría cambiar el diseño de
+abajo.
+
+**12.1 Cambio de timing: nueva pausa de observación antes de posarse**
+
+Pediste: *"el enjambre no debería posarse inmediatamente en el diagrama inicial, es
+preciso antes, que debía esperar unos 5 segundos para dejar que el espectador observara
+la dinámica de embotellamiento del flujo actual, luego se posa y lo llena completamente
+durante unos segundos, para transformarse en el flujo de trabajo final."*
+
+Esto reinstala, en espíritu, el `T.bottleneckHold = 5.0s` que existía en la versión
+anterior del documento (§6, paso 3) y que había quedado sin una duración explícita en
+la secuencia de v3 — la diferencia es que ahora la pausa ocurre **antes** de que el
+enjambre se pose, no con el enjambre ya encima.
+
+Nueva secuencia (reemplaza la tabla de §11.1, 7 pasos en vez de 6):
+
+| Paso | Qué ve el usuario | Mecanismo |
+|---|---|---|
+| 1. Carga | Autoplay arranca solo, Replay deshabilitado | Sin cambio — ver §11.1 paso 1 |
+| 2. Titular → enjambre | Letras del titular se desintegran en el enjambre | Sin cambio — ver §11.1 paso 2 |
+| 3. **Observación (NUEVO, ~5s fijo)** | El enjambre vuela/se aproxima al diagrama pero **todavía no se posa**. El diagrama "antes" (§12.2) ya está visible y **animado por sí mismo** — partículas propias fluyendo por sus paths, cola acumulándose en el cuello de botella — independiente del enjambre WebGL. El espectador observa el embotellamiento real del workflow antes de que llegue el enjambre. | Nueva fase `observe` en `engine.ts`, duración fija ≈5s. Diagrama "antes" pasa de geometría estática (§11.2 original) a sistema de partículas SVG propio (§12.2). |
+| 4. El enjambre se posa y llena | Tras los 5s, el enjambre llega y llena completamente el diagrama — duración "unos segundos" (propongo 2-3s fijos, a confirmar §12.4) | Mismo mecanismo que §11.1 paso 3, pero disparado al terminar `observe`, no inmediatamente tras el vuelo |
+| 5. El enjambre se retira | Lift-off, revela el diagrama "después" | Sin cambio — ver §11.1 paso 4 |
+| 6. Estado final | Diagrama "después" en loop, Replay habilitado | Sin cambio — ver §11.1 paso 5 |
+| 7. Usuario pulsa Replay | Repite desde el paso 2 | Sin cambio — ver §11.1 paso 6 |
+
+**12.2 El diagrama "antes" pasa de geometría estática a sistema vivo propio**
+
+Hasta ahora (§11.2) el diagrama "antes" eran líneas/cúmulo FIJOS mientras el enjambre no
+estaba posado, y solo "cobraba vida" cuando el enjambre llegaba encima. Con la nueva
+pausa de observación, el diagrama debe verse vivo y en movimiento DURANTE esos 5s, SIN
+el enjambre. Requiere un motor de partículas propio en SVG puro (no WebGL), siguiendo
+la arquitectura técnica que pegaste:
+
+- **Modelo de datos**: grafo dirigido — nodos tipados (`input`/`proceso`/`bottleneck`/
+  `output`) + aristas con dirección; algunas discontinuas (rutas secundarias/feedback).
+- **Motor de partículas sobre SVG**: cada arista es un `<path>`; partículas (círculo
+  pequeño o chevron, para mantener el lenguaje ya usado en el enjambre) recorren el path
+  con `path.getPointAtLength(t * path.getTotalLength())`, velocidad variable por tramo
+  — más lenta y densa cerca del cuello de botella.
+- **Simulación de colas en el cuello de botella**: `arrivalRate`, `processingCapacity`,
+  `queueLength` (crece cuando `arrivalRate > capacity`), `utilization`, `throughput` —
+  controla la densidad/velocidad de partículas acumulándose antes del cuello de botella.
+  Corre internamente para generar el movimiento; ver §12.3c sobre exponer o no sus
+  controles.
+- **Bucles de feedback**: al menos 2, integrados en la misma red (no una zona aparte) —
+  líneas discontinuas, partículas más lentas, devolviendo trabajo a una etapa anterior.
+
+**12.3 Supuestos que marco para tu confirmación (no los decidí por mi cuenta)**
+
+a) **Paleta.** Tu referencia especifica una paleta propia (fondo #F3F3EF, azul marino
+   #233B4A, teal #55AFAE/#75C6C0, coral/naranja/rojo #E75B55/#F07855/#E9A04B, mostaza)
+   — **distinta** de la paleta de marca ya aprobada (lime #CDF13B, periwinkle #5B8CFF,
+   papel #FFF6E6, alerta #C24A2B ya existente en el proyecto). Propongo **mantener la
+   paleta de marca** (ya tiene sus propios colores de alerta/congestión) y tomar de tu
+   referencia solo el *lenguaje visual* — nodos circulares de borde oscuro, conectores
+   curvos tipo Bézier, partículas sobre los conectores, triángulos de advertencia,
+   trazo editorial — no los colores literales. Si prefieres la paleta de la referencia
+   tal cual, lo cambio, pero es una desviación de lo ya aprobado y necesito tu ok.
+b) **Cantidad de nodos/inputs.** Tu prompt pide 5-7 fuentes genéricas (ventas,
+   marketing, soporte, documentos, integraciones) y 8-12 nodos de procesamiento. El
+   diagrama único ya decidido (§11.8) tiene exactamente 4 inputs — uno por área de
+   negocio (Ventas/Operaciones/Finanzas/Atención), que es la identidad central del
+   storytelling del hero. Propongo **conservar los 4 inputs por área** (no diluirlos
+   con fuentes genéricas) pero sí ampliar la red intermedia a 8-10 nodos con rutas
+   cruzadas + 2 bucles de feedback, en vez de las 2 capas simples actuales
+   (`LAYER_POINTS`, 7 nodos). Dime si prefieres diluir la identidad de área a cambio de
+   más fuentes genéricas tipo la referencia.
+c) **Interactividad.** Tu prompt pide hover/click en nodos, controles play/pause/reset,
+   sliders y un panel de métricas en vivo — apropiado para una app de demostración
+   standalone, pero este diagrama vive DENTRO del hero, como fondo del titular/CTA.
+   Propongo mantener hover sutil en nodos (ya hay precedente: el puntero ya atrae/repele
+   partículas en el enjambre) pero **sin exponer** controles de UI ni panel de métricas
+   — la simulación de colas corre internamente para generar el movimiento, sin
+   superficie de control visible, para no competir con el titular. Dime si de verdad
+   quieres controles visibles en el hero.
+d) Ver §12.0 — si el prompt tenía más texto después del corte, lo necesito antes de
+   implementar el modelo de datos/controles con precisión.
+
+**12.4 Duración del "llenado" tras posarse**
+
+Propongo 2-3s fijos (más corto que el `T.bottleneckHold` original porque ahora es un
+paso intermedio, no el único momento de pausa) antes de iniciar el retiro/lift-off.
+Confírmalo o dame el valor que prefieras.
+
+**12.5 Plan de implementación (bloqueado hasta que confirmes §12.3)**
+
+1. Nuevo módulo de grafo (`layout.ts` o `before-flow.ts`): nodos/aristas tipados, 4
+   inputs por área + 8-10 nodos intermedios con cruces + 2 bucles de feedback + 1
+   cuello de botella + 4-6 outputs — coordenadas normalizadas iguales a
+   `INPUT_POINTS`/`LAYER_POINTS`/`CORE_POINT`/`OUTPUT_POINTS` (§11.8) para que el
+   enjambre se pose exactamente encima en el paso 4.
+2. Nuevo componente (`BeforeFlow.tsx` o ampliación de `BeforeDiagram`): partículas
+   propias sobre los paths (`getPointAtLength`) + simulación de colas interna sin UI
+   expuesta (§12.3c).
+3. `engine.ts`: nueva fase `observe` (5s fija) antes de `bottleneck`/`core` — el
+   enjambre permanece en vuelo sin posarse; el SVG corre su propia animación.
+4. Ajustar la fase de "posado" (hoy instantánea en la transición) a 2-3s de "llenado"
+   visible (§12.4) antes de iniciar `lift-off`.
+5. Verificación: capturas en `/hero-lab` del timing completo (carga → 5s de
+   observación con diagrama vivo → posado/llenado → retiro → después), mismo criterio
+   de siempre. Sin tocar `/` hasta tu aprobación.
+
+**No se toca código hasta que confirmes 12.3(a-d) y 12.4.**
