@@ -1,9 +1,12 @@
 // Geometría del hero, en coordenadas normalizadas (0..1 sobre el canvas, y hacia abajo).
 // Produce dos "LUT" de caminos cerrados de LUT_W muestras por carril:
-//   B = cuatro áreas de negocio, cada una con su flujo embotellado
-//   C = una sola operación fluida con núcleos de IA
-// Cada muestra guarda (x, y, velocidadLocal, w). w ≥ 0 es la cercanía a un
-// núcleo de IA; w < 0 oculta el grano (tramo de retorno fuera del lienzo).
+//   B = cuatro áreas de negocio, cada una con su propio diagrama de embotellado
+//       (un patrón distinto por área, ver hero-swarm-v2-spec.md §4)
+//   C = cada área reorganizada alrededor de su propio núcleo de IA — sin tronco
+//       compartido; la capa que conecta los 4 núcleos ("gobernanza") se dibuja
+//       aparte, como overlay SVG, ver HeroSwarm.tsx y GOVERNANCE_EDGES más abajo.
+// Cada muestra guarda (x, y, velocidadLocal, w). w ≥ 0 es la cercanía al núcleo
+// propio del área; w < 0 oculta el grano (tramo de retorno fuera del lienzo).
 
 export const LUT_W = 512;
 export const LANES = 4;
@@ -23,11 +26,24 @@ export const AREA_CENTERS: Array<[number, number]> = [
   [0.85, 0.75],
 ];
 
-/** Núcleos de IA sobre el tronco común del diagrama "después". */
-export const CORES: Array<[number, number]> = [
-  [0.57, 0.51],
-  [0.67, 0.51],
-  [0.77, 0.51],
+/**
+ * Núcleo de IA propio de cada área (uno por área, no compartido). Cada área
+ * resuelve su propio cuello de botella en el mismo lugar donde vive — no hay
+ * viaje a un tronco central. La capa de gobernanza que los conecta se dibuja
+ * por encima, en React, usando estas mismas coordenadas (ver GOVERNANCE_EDGES).
+ */
+export const AREA_CORES: Array<[number, number]> = AREA_CENTERS;
+
+/**
+ * Grafo de la capa de gobernanza: qué pares de núcleos de área conecta la IA
+ * que los gobierna. Perímetro del 2x2 (arriba, derecha, abajo, izquierda) —
+ * ver hero-swarm-v2-spec.md §5.1.2.
+ */
+export const GOVERNANCE_EDGES: Array<[number, number]> = [
+  [0, 1],
+  [1, 3],
+  [3, 2],
+  [2, 0],
 ];
 
 type P = [number, number];
@@ -79,99 +95,16 @@ function du(a: number, b: number) {
   return Math.min(d, 1 - d);
 }
 
-/**
- * Flujo embotellado dentro del área: un recorrido que va y vuelve sobre sí mismo,
- * con dos cuellos donde la velocidad local cae casi a cero.
- */
-function tangledPath(cx: number, cy: number, seed: number): Float32Array {
-  const rnd = mulberry32(seed);
-  const hw = 0.085;
-  const hh = 0.095;
-  // Recorrido que va y vuelve sobre sí mismo, distinto en cada área.
-  const ctrl: P[] = [];
-  const steps = 12;
-  const rot = rnd() * Math.PI;
-  const harm = 1.5 + Math.floor(rnd() * 3) * 0.5; // 1.5, 2 o 2.5 lazos
-  const pinch = [2 + Math.floor(rnd() * 3), 7 + Math.floor(rnd() * 3)];
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const loop = pinch.includes(i) ? 0.3 : 1;
-    const px = Math.cos(a) * hw * loop;
-    const py = Math.sin(a * harm + 0.4) * hh * (0.55 + 0.45 * rnd()) * loop;
-    ctrl.push([
-      cx + px * Math.cos(rot) - py * Math.sin(rot) * 0.6,
-      cy + px * Math.sin(rot) * 0.6 + py * Math.cos(rot),
-    ]);
-  }
+/** Construye la LUT de un camino cerrado ya con velocidad local aplicada. */
+function buildFromControl(ctrl: P[], jam: Array<[number, number]>, core = 0): Float32Array {
   const pts = closedSpline(ctrl, LUT_W);
-
-  const jam = [0.18 + rnd() * 0.12, 0.58 + rnd() * 0.12];
   const data = new Float32Array(LUT_W * 4);
   for (let i = 0; i < LUT_W; i++) {
     const u = i / LUT_W;
     let speed = 0.55;
-    for (const j of jam) {
-      const g = Math.exp(-Math.pow(du(u, j) / 0.035, 2));
+    for (const [center, width] of jam) {
+      const g = Math.exp(-Math.pow(du(u, center) / width, 2));
       speed *= 1 - 0.94 * g;
-    }
-    data[i * 4 + 0] = pts[i][0];
-    data[i * 4 + 1] = pts[i][1];
-    data[i * 4 + 2] = speed;
-    data[i * 4 + 3] = 0; // sin núcleos de IA en el estado atascado
-  }
-  return data;
-}
-
-/**
- * Carril de la organización fusionada: sale del área, entra en el tronco común,
- * atraviesa los tres núcleos de IA, sale por la derecha y vuelve por fuera del
- * lienzo (tramo invisible y muy rápido) para cerrar el ciclo.
- */
-function lanePath(lane: number): Float32Array {
-  const [ax, ay] = AREA_CENTERS[lane];
-  const off = (lane - 1.5) * 0.011; // los cuatro carriles casi se superponen
-  const trunkY = 0.51 + off;
-  const ctrl: P[] = [
-    [ax, ay], // 0 · el área
-    [ax - 0.02, ay + (0.51 - ay) * 0.55],
-    [0.47, trunkY], // 2 · entrada al tronco común
-    [CORES[0][0], trunkY], // 3
-    [CORES[1][0], trunkY], // 4
-    [CORES[2][0], trunkY], // 5
-    [0.88, trunkY + (lane - 1.5) * 0.02], // 6 · salida
-    [1.35, trunkY - 0.1], // 7 · ya fuera del lienzo
-    [1.6, -0.6], // 8
-    [ax + 0.3, ay - (0.51 - ay) * 0.9], // 9 · sigue fuera del lienzo
-    // 10 · reaparece justo al lado del área, alineado con la salida hacia el
-    // tronco, para que la curva no se dispare fuera del encuadre.
-    [ax + 0.1, ay - (0.51 - ay) * 0.35],
-  ];
-  const pts = closedSpline(ctrl, LUT_W);
-  const n = ctrl.length;
-
-  // Tramo de retorno: entre los nodos 7 y 10, fuera del lienzo.
-  const uReturnStart = 6.15 / n;
-  const uReturnEnd = 10.97 / n;
-
-  const data = new Float32Array(LUT_W * 4);
-  for (let i = 0; i < LUT_W; i++) {
-    const u = i / LUT_W;
-    const returning = u > uReturnStart && u < uReturnEnd;
-    let speed = returning ? 9.0 : 1.5;
-    let core = 0;
-    if (returning) {
-      // Se desvanece al salir y reaparece al volver a entrar por arriba.
-      const r = (u - uReturnStart) / (uReturnEnd - uReturnStart);
-      core = -Math.min(1, r / 0.06, (1 - r) / 0.05);
-    } else {
-      for (let c = 0; c < CORES.length; c++) {
-        const uc = (3 + c) / n;
-        const g = Math.exp(-Math.pow(du(u, uc) / 0.026, 2));
-        core = Math.max(core, g);
-        // Pequeña pausa de proceso en el núcleo y acelerón a la salida.
-        speed *= 1 - 0.45 * g;
-      }
-      speed *= 1 + 0.6 * Math.exp(-Math.pow(du(u, 5.7 / n) / 0.05, 2));
     }
     data[i * 4 + 0] = pts[i][0];
     data[i * 4 + 1] = pts[i][1];
@@ -181,14 +114,133 @@ function lanePath(lane: number): Float32Array {
   return data;
 }
 
+/** Ventas: embudo que se angosta — entra ancho, se estrecha en un cuello, vuelve a abrirse. */
+function funnelPath(cx: number, cy: number, seed: number): Float32Array {
+  const rnd = mulberry32(seed);
+  const hw = 0.095;
+  const hh = 0.08;
+  const rot = (rnd() - 0.5) * 0.3;
+  const ctrl: P[] = [
+    [cx - hw, cy - hh], // boca ancha, arriba-izq
+    [cx - hw * 0.55, cy - hh * 0.3],
+    [cx, cy], // cuello
+    [cx + hw * 0.55, cy + hh * 0.3],
+    [cx + hw, cy + hh], // boca ancha, abajo-der
+    [cx + hw * 0.6, cy + hh * 0.9],
+    [cx, cy + hh * 1.05], // vuelta por abajo
+    [cx - hw * 0.6, cy + hh * 0.9],
+  ];
+  for (const p of ctrl) {
+    const dx = p[0] - cx;
+    const dy = p[1] - cy;
+    p[0] = cx + dx * Math.cos(rot) - dy * Math.sin(rot);
+    p[1] = cy + dx * Math.sin(rot) + dy * Math.cos(rot);
+  }
+  // Un único cuello angosto: el paso por el centro (u≈0.25) cae casi a cero.
+  return buildFromControl(ctrl, [[0.25, 0.03]]);
+}
+
+/** Operaciones: cruce que se bloquea — dos lazos que se cruzan en el centro del área. */
+function crossingPath(cx: number, cy: number, seed: number): Float32Array {
+  const rnd = mulberry32(seed);
+  const hw = 0.09;
+  const hh = 0.095;
+  const rot = Math.PI / 4 + (rnd() - 0.5) * 0.2;
+  // Figura en forma de "X" cerrada: dos lazos opuestos que comparten el centro.
+  const ctrl: P[] = [
+    [cx - hw, cy - hh],
+    [cx - hw * 0.15, cy - hh * 0.15],
+    [cx + hw, cy - hh],
+    [cx + hw * 0.15, cy + hh * 0.15],
+    [cx + hw, cy + hh],
+    [cx + hw * 0.15, cy - hh * 0.15],
+    [cx - hw, cy + hh],
+    [cx - hw * 0.15, cy + hh * 0.15],
+  ];
+  for (const p of ctrl) {
+    const dx = p[0] - cx;
+    const dy = p[1] - cy;
+    p[0] = cx + dx * Math.cos(rot) - dy * Math.sin(rot);
+    p[1] = cy + dx * Math.sin(rot) + dy * Math.cos(rot);
+  }
+  // Dos pasos por el cruce central (u≈0.25 y u≈0.75), ambos casi detenidos.
+  return buildFromControl(ctrl, [
+    [0.25, 0.028],
+    [0.75, 0.028],
+  ]);
+}
+
+/** Finanzas: cola serial — óvalo alargado, un único punto de cola cerca de un extremo. */
+function queuePath(cx: number, cy: number, seed: number): Float32Array {
+  const rnd = mulberry32(seed);
+  const hw = 0.1;
+  const hh = 0.04;
+  const rot = (rnd() - 0.5) * 0.25;
+  const steps = 10;
+  const ctrl: P[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const px = Math.cos(a) * hw;
+    const py = Math.sin(a) * hh;
+    ctrl.push([
+      cx + px * Math.cos(rot) - py * Math.sin(rot),
+      cy + px * Math.sin(rot) + py * Math.cos(rot),
+    ]);
+  }
+  // Un cuello largo y angosto cerca del inicio de la cola (más "serial" que el embudo).
+  return buildFromControl(ctrl, [[0.08, 0.05]]);
+}
+
+/** Atención: rueda que se satura — anillo con un único punto de fricción que gira despacio. */
+function wheelPath(cx: number, cy: number, seed: number): Float32Array {
+  const rnd = mulberry32(seed);
+  const r = 0.085 + rnd() * 0.01;
+  const squeeze = 0.78 + rnd() * 0.08;
+  const steps = 14;
+  const ctrl: P[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const pinch = i === 0 ? squeeze : 1;
+    ctrl.push([cx + Math.cos(a) * r * pinch, cy + Math.sin(a) * r * pinch]);
+  }
+  // Fricción amplia y pareja, como una rueda que nunca llega a detenerse del todo.
+  return buildFromControl(ctrl, [[0.0, 0.065]]);
+}
+
+const BOTTLENECKS = [funnelPath, crossingPath, queuePath, wheelPath];
+
+/**
+ * Núcleo propio del área: anillo hueco alrededor de AREA_CORES[lane], sin viaje
+ * fuera del lienzo — el grano nunca deja su área (ver hero-swarm-v2-spec.md §5).
+ */
+function areaCorePath(lane: number): Float32Array {
+  const [cx, cy] = AREA_CORES[lane];
+  const r = 0.052;
+  const steps = 16;
+  const ctrl: P[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    ctrl.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.92]);
+  }
+  const pts = closedSpline(ctrl, LUT_W);
+  const data = new Float32Array(LUT_W * 4);
+  for (let i = 0; i < LUT_W; i++) {
+    data[i * 4 + 0] = pts[i][0];
+    data[i * 4 + 1] = pts[i][1];
+    data[i * 4 + 2] = 0.8;
+    data[i * 4 + 3] = 1; // siempre dentro del núcleo — sin tramo oculto
+  }
+  return data;
+}
+
 /** LUT completa (LUT_W x LANES) para un estado. */
-export function buildPaths(kind: "jam" | "flow", narrow = false): Float32Array {
+export function buildPaths(kind: "bottleneck" | "core", narrow = false): Float32Array {
   const out = new Float32Array(LUT_W * LANES * 4);
   for (let lane = 0; lane < LANES; lane++) {
     const row =
-      kind === "jam"
-        ? tangledPath(AREA_CENTERS[lane][0], AREA_CENTERS[lane][1], 1000 + lane * 97)
-        : lanePath(lane);
+      kind === "bottleneck"
+        ? BOTTLENECKS[lane](AREA_CENTERS[lane][0], AREA_CENTERS[lane][1], 1000 + lane * 97)
+        : areaCorePath(lane);
     out.set(row, lane * LUT_W * 4);
   }
   if (narrow) {

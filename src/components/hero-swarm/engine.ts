@@ -18,7 +18,7 @@ import {
   VS_QUAD,
 } from "./shaders";
 
-export type Phase = "title" | "areas" | "unified";
+export type Phase = "title" | "bottleneck" | "core" | "governance";
 
 export type HeroEngine = {
   replay: () => void;
@@ -48,13 +48,19 @@ export type HeroOptions = {
   onLost?: () => void;
 };
 
-// Línea de tiempo, en segundos.
+// Línea de tiempo, en segundos. El cuello de botella se mantiene fijo 5 s
+// (hero-swarm-v2-spec.md §6) antes de que cada área forme su propio núcleo.
 export const T = {
   titleHold: 1.2, // los granos forman el titular
   disperse: 1.0, // se dispersan hacia las cuatro áreas
-  fusionAt: 3.0, // a los 3 s se abre el centro
-  fusion: 1.6, // y se fusiona en una sola operación
+  bottleneckHold: 5.0, // diagrama de embotellado propio de cada área, sostenido
+  core: 1.7, // formación del núcleo de IA de cada área
 };
+
+/** Instante en que empieza la formación del núcleo (fin del embotellado). */
+function coreAt() {
+  return T.titleHold + T.disperse + T.bottleneckHold;
+}
 
 const PAPER: [number, number, number] = [1.0, 0.965, 0.902]; // #FFF6E6
 
@@ -199,8 +205,8 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
   let accSrc = 0;
 
   const centers = areaCenters(mobile);
-  const pathB = buildPaths("jam", mobile);
-  const pathC = buildPaths("flow", mobile);
+  const pathB = buildPaths("bottleneck", mobile);
+  const pathC = buildPaths("core", mobile);
   const texPathB = dataTexture(gl, LUT_W, LANES, pathB, gl.RGBA32F);
   const texPathC = dataTexture(gl, LUT_W, LANES, pathC, gl.RGBA32F);
 
@@ -419,8 +425,16 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     if (!posTex || !velTex || !simFbo || !titleTex || !accFbo || !accTex) return;
 
     const disperse = clamp01((elapsed - T.titleHold) / T.disperse);
-    const fusion = smooth(clamp01((elapsed - T.fusionAt) / T.fusion));
-    setPhase(elapsed < T.titleHold + T.disperse * 0.6 ? "title" : fusion > 0.55 ? "unified" : "areas");
+    const fusion = smooth(clamp01((elapsed - coreAt()) / T.core));
+    setPhase(
+      elapsed < T.titleHold + T.disperse * 0.6
+        ? "title"
+        : fusion >= 0.98
+          ? "governance"
+          : fusion > 0.02
+            ? "core"
+            : "bottleneck",
+    );
 
     const aspect = cssW / Math.max(cssH, 1);
 
@@ -459,7 +473,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     gl!.useProgram(progDecay);
     bindTex(0, accTex[accSrc], uDec.uSrc);
     gl!.uniform2f(uDec.uInvSize!, 1 / accW, 1 / accH);
-    gl!.uniform1f(uDec.uDecay!, reduced ? 0 : (opts.decay ?? 0.82));
+    gl!.uniform1f(uDec.uDecay!, reduced ? 0 : (opts.decay ?? 0.74));
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
 
     // --- granos, con mezcla aditiva ---
@@ -630,8 +644,8 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
 
   if (reduced) {
     // Sin animación: se calcula el estado final y se dibuja una sola vez.
-    fastForward(T.fusionAt + T.fusion + 2);
-    setPhase("unified");
+    fastForward(coreAt() + T.core + 2);
+    setPhase("governance");
     running = false;
   } else {
     if (opts.seek && opts.seek > 0) fastForward(opts.seek);
@@ -706,7 +720,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
       ripples.fill(0);
       t0 = performance.now() / 1000;
       last = t0;
-      phase = "areas";
+      phase = "governance";
       setPhase("title");
     },
     destroy() {

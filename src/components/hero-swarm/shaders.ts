@@ -152,7 +152,7 @@ void main() {
   outVel = vec4(V.xy, clamp(heat, 0.0, 1.5), u);
 }`;
 
-/** Dibuja cada grano como punto; acumula en un buffer HDR. */
+/** Dibuja cada grano como "chevron" orientado a su velocidad; acumula en un buffer HDR. */
 export const VS_POINTS = `#version 300 es
 precision highp float;
 uniform sampler2D uPos;
@@ -166,6 +166,15 @@ uniform float uAspect;
 uniform int uDebug;
 out vec3 vCol;
 out float vW;
+out float vCore;
+out vec2 vDir;
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
 void main() {
   int id = gl_VertexID * uStride;
   if (id >= uCount) {
@@ -173,6 +182,8 @@ void main() {
     gl_PointSize = 0.0;
     vCol = vec3(0.0);
     vW = 0.0;
+    vCore = 0.0;
+    vDir = vec2(0.0, 1.0);
     return;
   }
   ivec2 ij = ivec2(id % uGrid.x, id / uGrid.x);
@@ -196,21 +207,48 @@ void main() {
   c = mix(c, peri, clamp(V.z, 0.0, 1.0));
   vCol = c;
 
+  // Dos capas de densidad, como la murmuración de referencia: un núcleo casi
+  // sólido (~72%) y un halo disperso (~28%) que nunca forma un borde duro.
+  vCore = step(hash12(vec2(ij) + 11.7), 0.72);
+
+  // Dirección de avance (corregida por aspecto) para orientar el chevron.
+  vec2 dirRaw = V.xy * vec2(uAspect, 1.0);
+  float dl = length(dirRaw);
+  vDir = dl > 1e-4 ? dirRaw / dl : vec2(0.0, 1.0);
+
   // P.z negativo = tramo de retorno fuera de escena: el grano se apaga.
   float vis = 1.0 + min(P.z, 0.0);
   vW = (0.5 + 0.5 * smoothstep(0.0, 0.45, sp)) * clamp(vis, 0.0, 1.0);
-  gl_PointSize = uPointSize * (1.0 + sp * 1.5);
+  float sizeHalo = uPointSize * (0.8 + sp * 1.1);
+  float sizeCore = uPointSize * (0.55 + sp * 0.75);
+  gl_PointSize = mix(sizeHalo, sizeCore, vCore);
 }`;
 
 export const FS_POINTS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
 in float vW;
+in float vCore;
+in vec2 vDir;
 out vec4 frag;
 void main() {
   vec2 d = gl_PointCoord - 0.5;
-  float a = exp(-dot(d, d) * 9.0);
-  frag = vec4(vCol * a * vW, a * vW);
+  // Marco local alineado con la velocidad: fwd = sentido de avance (la "nariz"
+  // del chevron), side = perpendicular (el "ancho de ala").
+  vec2 fwd = vDir;
+  vec2 side = vec2(-fwd.y, fwd.x);
+  vec2 r = vec2(dot(d, side), dot(d, fwd));
+
+  // t=0 en la cola (ancha, blanda), t=1 en la nariz (angosta, nítida) — da la
+  // lectura de un trazo tipo ave/cometa, no un punto redondo.
+  float t = clamp(r.y + 0.5, 0.0, 1.0);
+  float halfW = mix(mix(0.40, 0.10, t), mix(0.30, 0.07, t), vCore);
+  float body = exp(-pow(r.x / max(halfW, 0.02), 2.0));
+  float env = exp(-pow((r.y - 0.06) * mix(1.9, 2.3, vCore), 2.0));
+  float a = body * env;
+
+  float gain = mix(0.42, 0.9, vCore);
+  frag = vec4(vCol * a * vW * gain, a * vW * gain);
 }`;
 
 /** Desvanece el acumulador: produce las estelas. */
