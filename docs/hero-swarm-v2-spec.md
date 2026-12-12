@@ -1,10 +1,19 @@
 # Hero Swarm v2 — spec funcional y técnica
 
-Estado: **propuesta, pendiente de aprobación de cris.** No se ha tocado código de
-`src/components/hero-swarm/` todavía. Este documento recoge el feedback de cris del
-2026-12-12 sobre el hero WebGL actual (merged a `main`, visible en `/`, `/hero-lab` y
-`/maqueta`) y propone un rediseño. Dos secciones (§4 y §5) necesitan una decisión de
-cris antes de implementar.
+Estado: **propuesta con decisiones ya tomadas por cris, pendiente de aprobación final
+del documento completo.** No se ha tocado código de `src/components/hero-swarm/`
+todavía. Este documento recoge el feedback de cris del 2026-12-12 sobre el hero WebGL
+actual (merged a `main`, visible en `/`, `/hero-lab` y `/maqueta`), las dos decisiones
+de arquitectura que cris ya resolvió, y un requisito nuevo (gobernanza de IA / pulsos
+de red neuronal). La §6 (tabla de etapas) es el resumen ejecutable del diseño completo.
+
+**Decisiones de cris (2026-12-12, segunda ronda):**
+1. Un patrón de embotellado **distinto por cada área** — "para agregar dramatismo y
+   diversidad" (no un patrón único reutilizado).
+2. **Sí hay un núcleo propio en cada área**, y además **una capa superior de IA que
+   las conecta y gobierna** (no una fusión que las mezcla en un tronco común).
+3. Nuevo requisito: **las partículas, también a nivel de enjambre, deben tener
+   referencia visual a ser gobernadas por IA — pulsos de red neuronal.**
 
 ## 0. Por qué este documento
 
@@ -140,79 +149,105 @@ Ninguno de estos cambios afecta la arquitectura de fases (`title` → `areas` �
 ni requiere decisión de cris — son ajustes de shader. Se pueden implementar y mostrar
 antes de tocar §4/§5.
 
-## 4. Diagramas de embotellado por área (necesita decisión de cris)
+## 4. Diagramas de embotellado — un patrón distinto por área (decidido)
 
-Objetivo: durante la fase `areas`, el swarm se posa sobre un diagrama de flujo (no una
-mancha orgánica) distinto por cada una de las 4 áreas, se mantiene **5 segundos**
-mostrando el cuello de botella, y luego pasa a la fase de fusión.
+Objetivo: durante la fase `bottleneck`, el swarm se posa sobre un diagrama de flujo (no
+una mancha orgánica), **distinto para cada una de las 4 áreas** —cris lo pidió así para
+dar dramatismo y diversidad— y se mantiene **5 segundos** mostrando el cuello de botella
+antes de pasar a la reorganización por núcleo (§5).
 
-Propuesta de implementación:
+Propuesta de los 4 patrones (cada uno cuenta su propio problema de negocio; mismo
+tratamiento de render núcleo+halo de §3, pero geometría distinta en `layout.ts`):
 
-1. **Nueva fase explícita `bottleneck`** entre `areas` y `unified` en `engine.ts`
-   (`type Phase = "title" | "areas" | "bottleneck" | "unified"`), con duración fija
-   `T.bottleneckHold = 5.0`.
-2. **Reemplazar `tangledPath()` por 4 diagramas de flujo distintos**, uno por área, en
-   `layout.ts`. Cada uno modela un patrón de cuello de botella reconocible como diagrama
-   (no como lazo orgánico): ej. varios nodos de entrada convergiendo en un nodo único
-   saturado, con las líneas de conexión visibles en la trayectoria de los granos. Las 4
-   áreas (`ventas`, `operaciones`, `finanzas`, `atencion`) pueden compartir una misma
-   "forma base" de cuello de botella (convergencia N→1) parametrizada con distinto
-   ángulo/escala para diferenciarlas visualmente, o tener 4 formas distintas si cris
-   quiere que cada área cuente una historia distinta (ej. ventas = embudo que se
-   angosta, operaciones = cruce que se bloquea, finanzas = cola serial, atención =
-   rueda que se satura). **Esto es una decisión de diseño, no solo técnica** — afecta
-   cuánto trabajo de layout por área se necesita.
-3. Los granos deben *detenerse visualmente* sobre esa forma (velocidad ≈ 0, jitter
-   mínimo) durante los 5 s, no seguir fluyendo — si no, no se lee como "diagrama
-   estático que se muestra".
+| Área | Patrón de cuello de botella | Lectura visual |
+|---|---|---|
+| Ventas | Embudo que se angosta | Muchos granos entrando ancho, comprimiéndose hacia un cuello cada vez más fino — se "atascan" antes de salir |
+| Operaciones | Cruce que se bloquea | Dos o más corrientes de granos que se cruzan y chocan en un punto central, generando un nudo que no fluye |
+| Finanzas | Cola serial | Una fila única de granos esperando en serie, con el frente de la cola detenido y el resto acumulándose detrás |
+| Atención al cliente | Rueda que se satura | Granos entrando desde varios puntos hacia un anillo central que gira cada vez más lento hasta casi detenerse |
 
-**Pregunta para cris:** ¿un solo patrón de cuello de botella reutilizado en las 4 áreas
-(más rápido de construir, consistente visualmente) o un patrón distinto por área (más
-trabajo, pero cada área "cuenta su propio problema")?
+Implementación: `layout.ts` reemplaza `tangledPath()` por 4 funciones (o una función
+parametrizada por `area.id`) que generan estas 4 geometrías como curvas cerradas —
+mismo mecanismo de `closedSpline()` ya existente, geometría distinta por área. Los
+granos deben verse *detenidos* (velocidad ≈ 0, jitter mínimo) durante los 5 s para que
+se lea como diagrama estático, no como flujo continuo.
 
-## 5. Núcleo de IA por área vs. tronco compartido (necesita decisión de cris)
+## 5. Núcleo propio por área + capa de gobernanza de IA (decidido)
 
-Esta es la pregunta de arquitectura más importante, porque cambia el `layout.ts` de
-fondo:
+**Lo que existía antes (v1, merged a `main`):** `CORES` define 3 núcleos compartidos
+sobre un tronco único; las 4 áreas convergían en el mismo recorrido (`lanePath()`),
+mezclándose en una sola masa.
 
-**Lo que existe hoy:** `CORES` define 3 núcleos **compartidos** sobre un tronco único;
-las 4 áreas convergen en el mismo recorrido (`lanePath()`).
+**Decisión de cris:** cada una de las 4 áreas tiene su **propio núcleo de IA**
+(`AREA_CORES`, 4 núcleos — uno por área, no 3 compartidos), y por encima de los 4
+existe **una capa superior de IA que las conecta y gobierna**, sin fusionarlas en una
+sola masa. Los 4 núcleos mantienen su identidad individual (forma en anillo/arco
+hueco, §3.3) en todo momento; lo que los une es la capa de gobernanza de §5.1, no una
+mezcla física de los granos.
 
-**Lo que cris pide:** "se visualiza en el núcleo de cada área un IA nuclear" — un núcleo
-de IA **propio y visible dentro de cada una de las 4 áreas**, con una reorganización
-que ocurre *localmente* antes de (o en vez de) una fusión central.
+**5.1 Capa de gobernanza — pulsos de red neuronal**
 
-Esto implica un cambio de arquitectura:
+Requisito nuevo de cris: tanto el enjambre como la capa de gobernanza deben tener
+referencia visual explícita a estar "gobernados por IA" mediante **pulsos de red
+neuronal** — líneas finas tipo grafo con pulsos de luz viajando por ellas, no granos.
 
-- `AREA_CENTERS` (4 puntos) pasarían a tener, cada uno, su propio núcleo de IA
-  (`AREA_CORES: Array<[number,number]>`, 4 núcleos en vez de 3 compartidos).
-- `lanePath()` cambiaría de "4 orígenes → 1 tronco → 3 núcleos compartidos" a "4
-  reorganizaciones locales (cada área colapsa su propio diagrama de embotellado hacia
-  su propio núcleo) → opcionalmente, después, una fase final donde los 4 núcleos de
-  área se conectan entre sí (sin perder su identidad individual)".
-- Esto es más fiel a la metáfora de negocio (cada área de negocio tiene su propia IA
-  que resuelve su cuello de botella) que a la metáfora técnica actual (todo converge en
-  un pipeline central).
+Dos niveles de este motivo:
 
-**Pregunta para cris (bloqueante antes de tocar `layout.ts`):**
-¿la fusión final desaparece por completo (cada área queda con su propio núcleo, sin
-unificación visual) o se mantiene una fusión ligera al final (los 4 núcleos de área se
-acercan/conectan entre sí, pero sin perder su identidad individual como pasa hoy con el
-tronco compartido)? La respuesta determina si `unified` sigue existiendo como fase o se
-reemplaza por una fase `area-cores` que es el estado final.
+1. **A nivel de enjambre** (dentro de cada núcleo de área): líneas finas y tenues que
+   conectan ocasionalmente granos cercanos dentro del mismo núcleo, con un pulso breve
+   de luz que viaja por la línea y se apaga — sensación de que el movimiento de los
+   granos responde a señales, no a física libre. Esto refuerza la lectura de
+   "orquestado milimétricamente" que pidió cris desde el primer feedback, y es
+   coherente con que el núcleo ya se ve casi sólido (§3.2): las líneas se dibujan por
+   encima, con blending aditivo, para no competir con la densidad del núcleo.
+2. **A nivel de gobernanza** (entre los 4 núcleos de área, fase final): líneas
+   permanentes y más visibles que conectan los 4 `AREA_CORES` entre sí formando un
+   grafo (no necesariamente todos-con-todos; puede ser un ciclo o una estrella con un
+   punto de convergencia virtual), con pulsos de luz viajando a intervalos regulares
+   de un núcleo a otro — esta es la "capa superior que las conecta y gobierna" que
+   pidió cris. Los núcleos de área no se mueven entre sí ni se mezclan; solo las
+   líneas y pulsos comunican que están gobernados desde un nivel superior.
 
-## 6. Plan de implementación (una vez resueltas §4 y §5)
+Paleta sugerida (consistente con la marca, ver memoria del proyecto): pulsos en
+periwinkle `#5B8CFF` (ya usado como color de "foco/estado activo" en la marca) sobre
+el núcleo en lime `#CDF13B`; líneas en reposo muy tenues (bajo alpha), el pulso las
+ilumina brevemente al pasar.
 
-1. Shader/partícula (§3) — sin dependencias, se puede hacer primero y mostrar a cris.
-2. `layout.ts`: nuevos diagramas de embotellado por área (§4).
-3. `engine.ts`: nueva fase `bottleneck` con hold de 5 s.
-4. `layout.ts`: núcleos por área y nuevo `lanePath()`/equivalente (§5), según la
-   decisión de cris.
-5. Integración y ajuste fino de timing (`T` en `engine.ts`).
-6. Captura en `/hero-lab` (rama separada, sin tocar `/` hasta aprobación — mismo
+Implementación técnica: nuevo render pass ligero (líneas con `gl.LINES` o
+`gl.LINE_STRIP`, position attribute tomado de `AREA_CORES`/posiciones de grano
+muestreadas, con un uniform de tiempo para animar la posición del pulso a lo largo de
+cada línea vía `fract(t - distanciaALoLargoDeLaLinea)`), compuesto sobre el framebuffer
+de partículas antes de `FS_COMP`. No reemplaza el sistema GPGPU de partículas, es una
+capa adicional.
+
+## 6. Tabla de etapas de la animación — funcional + specs técnicos
+
+Resumen ejecutable del diseño completo. `T.*` son las nuevas constantes de timing en
+`engine.ts` (reemplazan las `T.titleHold/disperse/fusionAt/fusion` actuales).
+
+| # | Etapa (`Phase`) | Qué ve el usuario (funcional) | Duración | Geometría / `layout.ts` | Render / `shaders.ts` | Notas |
+|---|---|---|---|---|---|---|
+| 1 | `title` | El enjambre emerge y dibuja las letras del titular hero | `T.titleHold` ≈ 1.2s | `titlePoints()` (ya existe) | núcleo+halo (§3.1-§3.2), chevron orientado a velocidad (§3.1) | Sin cambio de lógica, solo de render |
+| 2 | `disperse` | Los granos se dispersan del titular hacia las 4 áreas de negocio | `T.disperse` ≈ 1.0s | interpolación hacia `AREA_CENTERS` (ya existe) | igual que (1) | Sin cambio de lógica |
+| 3 | `bottleneck` (nueva) | Cada área muestra su propio diagrama de cuello de botella; los granos se detienen 5s sobre esa forma | `T.bottleneckHold` = 5.0s (fijo) | 4 geometrías distintas por área (§4) en vez de `tangledPath()` | núcleo+halo, forma con hueco donde aplique (anillo/arco), velocidad ≈ 0 | Reemplaza el actual paso directo de `areas` a `unified` |
+| 4 | `core-formation` (nueva) | Dentro de cada área, los granos se reorganizan alrededor de su propio núcleo de IA (anillo/arco hueco); aparecen pulsos de red neuronal locales | ≈ 1.5-2.0s | nuevo `areaCorePath()` por área, hacia `AREA_CORES[i]` (4 núcleos, no 3 compartidos) | núcleo sólido + halo disperso (§3.2), líneas+pulsos locales (§5.1.1) | Los 4 núcleos no se mezclan entre sí en ningún momento |
+| 5 | `governance` (nueva, reemplaza `unified`) | Los 4 núcleos de área quedan fijos con su identidad propia, conectados por una capa de líneas con pulsos de luz viajando entre ellos — estado final / loop suave | estado estable (loop) | `AREA_CORES` fijos; grafo de conexión entre los 4 (ciclo o estrella) | líneas+pulsos de gobernanza (§5.1.2), paleta periwinkle sobre núcleo lime | Reemplaza la fusión en tronco común de v1; no hay mezcla física de granos entre áreas |
+
+## 7. Plan de implementación
+
+1. Shader/partícula: chevron + núcleo/halo (§3.1-§3.2) — sin dependencias de las
+   decisiones de §4/§5, se puede hacer primero y mostrar a cris.
+2. `layout.ts`: 4 geometrías de embotellado por área (§4).
+3. `engine.ts`: nuevas fases `bottleneck` (hold 5s) y `core-formation`.
+4. `layout.ts`: `AREA_CORES` (4, no 3) y `areaCorePath()` por área (§5).
+5. Nuevo render pass de líneas+pulsos de red neuronal, dos niveles: local (dentro de
+   cada núcleo) y de gobernanza (entre los 4 núcleos) — §5.1.
+6. Fase `governance` como estado final/loop, reemplazando `unified`.
+7. Integración y ajuste fino de timing (`T` en `engine.ts`).
+8. Captura en `/hero-lab` (rama separada, sin tocar `/` hasta aprobación — mismo
    criterio ya usado en la primera versión del hero swarm).
 
-## 7. Fuera de alcance de este documento
+## 8. Fuera de alcance de este documento
 
 - Versión móvil (el layout stacked bajo el texto ya existente se revisa después de
   aprobar la versión desktop).
