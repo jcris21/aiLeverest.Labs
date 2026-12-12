@@ -1,0 +1,247 @@
+// Shaders GLSL ES 3.00 del hero "enjambre inteligente".
+// Todo el espacio de simulación es normalizado: x,y en [0,1] sobre el canvas.
+// Las distancias se corrigen por aspecto (uAspect = ancho/alto) para que las
+// fuerzas sean isotrópicas.
+
+/** Triángulo que cubre la pantalla, sin buffers. */
+export const VS_QUAD = `#version 300 es
+void main() {
+  float x = float((gl_VertexID & 1) * 4 - 1);
+  float y = float((gl_VertexID & 2) * 2 - 1);
+  gl_Position = vec4(x, y, 0.0, 1.0);
+}`;
+
+const COMMON = `
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash12(i);
+  float b = hash12(i + vec2(1.0, 0.0));
+  float c = hash12(i + vec2(0.0, 1.0));
+  float d = hash12(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+/** Curl 2D del potencial de ruido: da el movimiento de bandada. */
+vec2 curl(vec2 p) {
+  const float e = 0.09;
+  float n1 = vnoise(p + vec2(0.0, e));
+  float n2 = vnoise(p - vec2(0.0, e));
+  float n3 = vnoise(p + vec2(e, 0.0));
+  float n4 = vnoise(p - vec2(e, 0.0));
+  return vec2(n1 - n2, -(n3 - n4)) / (2.0 * e);
+}
+`;
+
+/**
+ * Física por partícula. Escribe en dos adjuntos (MRT):
+ *   outPos = (x, y, cercaníaNúcleo, 1)
+ *   outVel = (vx, vy, calor, u)   u = parámetro sobre el camino [0,1)
+ */
+export const FS_SIM = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+
+uniform sampler2D uPos;
+uniform sampler2D uVel;
+uniform sampler2D uTitle;   // destino durante el preámbulo (titular)
+uniform sampler2D uPathB;   // 4 áreas con flujos embotellados
+uniform sampler2D uPathC;   // organización fusionada con núcleos de IA
+uniform ivec2 uGrid;
+uniform int uLutW;
+uniform float uDt;
+uniform float uTime;
+uniform float uDisperse;    // 0 = titular, 1 = diagrama
+uniform float uFusion;      // 0 = cuatro áreas atascadas, 1 = una sola operación
+uniform float uAspect;
+uniform vec2 uPointer;
+uniform float uPointerAmt;
+uniform float uSpeedBase;
+uniform vec4 uRipples[4];   // xy centro, z instante, w fuerza
+
+layout(location = 0) out vec4 outPos;
+layout(location = 1) out vec4 outVel;
+
+${COMMON}
+
+/** Muestreo lineal manual de la LUT del camino (evita filtrado de float). */
+vec4 lut(sampler2D tex, float u, int lane) {
+  float fu = fract(u) * float(uLutW);
+  int i0 = int(floor(fu)) % uLutW;
+  int i1 = (i0 + 1) % uLutW;
+  float f = fract(fu);
+  return mix(texelFetch(tex, ivec2(i0, lane), 0), texelFetch(tex, ivec2(i1, lane), 0), f);
+}
+
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  int id = ij.y * uGrid.x + ij.x;
+  int lane = id & 3;
+
+  vec4 P = texelFetch(uPos, ij, 0);
+  vec4 V = texelFetch(uVel, ij, 0);
+  vec2 h = hash22(vec2(ij) + 0.5);
+  float dt = uDt;
+
+  // Avance sobre el camino. La velocidad local baja en los cuellos de botella,
+  // así que las partículas se amontonan solas donde el flujo se atasca.
+  float u = V.w;
+  vec4 B = lut(uPathB, u, lane);
+  vec4 C = lut(uPathC, u, lane);
+  float spd = mix(B.z, C.z, uFusion);
+  u = fract(u + dt * uSpeedBase * spd * (0.75 + 0.5 * h.x));
+
+  vec2 jitter = (hash22(vec2(ij) + 7.13) - 0.5) * mix(0.009, 0.005, uFusion);
+  vec2 pathTarget = mix(B.xy, C.xy, uFusion) + jitter;
+  vec2 titleTarget = texelFetch(uTitle, ij, 0).xy;
+  vec2 target = mix(titleTarget, pathTarget, uDisperse);
+
+  // Tramo oculto: el grano se teletransporta en vez de perseguir al objetivo,
+  // así no cruza la escena en diagonal mientras vuelve a su área.
+  float hidden = step(mix(B.w, C.w, uFusion), -0.995);
+  P.xy = mix(P.xy, pathTarget, hidden);
+  V.xy *= 1.0 - hidden;
+
+  vec2 d = target - P.xy;
+  // Resorte casi críticamente amortiguado: los granos se asientan sobre el
+  // camino en vez de oscilar alrededor.
+  float k = mix(26.0, 55.0, uFusion);
+  vec2 acc = d * k;
+  acc -= V.xy * (1.8 * sqrt(k));
+
+  // Bandada: ruido curl, fuerte mientras hay caos y casi nulo ya fusionado.
+  vec2 q = vec2(P.x * uAspect, P.y) * 5.0 + vec2(uTime * 0.24, -uTime * 0.17);
+  acc += curl(q) * mix(0.30, 0.05, uFusion) * (0.45 + h.y);
+
+  // Puntero: repele de cerca.
+  vec2 pd = (P.xy - uPointer) * vec2(uAspect, 1.0);
+  float pr = length(pd) + 1e-5;
+  acc += (pd / pr) * uPointerAmt * exp(-pr * pr / 0.012);
+
+  // Clics: anillos que se expanden y encienden a su paso.
+  float heat = V.z * exp(-dt * 2.4);
+  for (int i = 0; i < 4; i++) {
+    vec4 R = uRipples[i];
+    if (R.w <= 0.0) { continue; }
+    float age = uTime - R.z;
+    if (age < 0.0 || age > 1.5) { continue; }
+    vec2 rd = (P.xy - R.xy) * vec2(uAspect, 1.0);
+    float rr = length(rd) + 1e-5;
+    float ring = exp(-pow((rr - age * 0.58) / 0.05, 2.0)) * (1.0 - age / 1.5);
+    acc += (rd / rr) * ring * R.w * 2.6;
+    heat = max(heat, ring * 1.2);
+  }
+
+  V.xy += acc * dt;
+  V.xy *= 0.992;
+  float vm = length(V.xy);
+  if (vm > 2.6) { V.xy *= 2.6 / vm; }
+  P.xy += V.xy * dt;
+  P.xy = clamp(P.xy, vec2(-0.4), vec2(1.4));
+
+  outPos = vec4(P.xy, mix(B.w, C.w, uFusion), 1.0);
+  outVel = vec4(V.xy, clamp(heat, 0.0, 1.5), u);
+}`;
+
+/** Dibuja cada grano como punto; acumula en un buffer HDR. */
+export const VS_POINTS = `#version 300 es
+precision highp float;
+uniform sampler2D uPos;
+uniform sampler2D uVel;
+uniform ivec2 uGrid;
+uniform int uStride;
+uniform int uCount;
+uniform float uPointSize;
+uniform float uFusion;
+uniform float uAspect;
+uniform int uDebug;
+out vec3 vCol;
+out float vW;
+void main() {
+  int id = gl_VertexID * uStride;
+  if (id >= uCount) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    vCol = vec3(0.0);
+    vW = 0.0;
+    return;
+  }
+  ivec2 ij = ivec2(id % uGrid.x, id / uGrid.x);
+  vec4 P = texelFetch(uPos, ij, 0);
+  vec4 V = texelFetch(uVel, ij, 0);
+
+  vec2 pos = P.xy;
+  if (uDebug == 1) { pos = vec2(0.25 + float(ij.x) / float(uGrid.x) * 0.5, 0.4); }
+  gl_Position = vec4(pos.x * 2.0 - 1.0, 1.0 - pos.y * 2.0, 0.0, 1.0);
+
+  float sp = length(V.xy * vec2(uAspect, 1.0));
+  float stuck = 1.0 - smoothstep(0.015, 0.20, sp);
+
+  vec3 ink  = vec3(0.102, 0.094, 0.094);   // #1A1818
+  vec3 jam  = vec3(0.45, 0.28, 0.10);      // atasco: ámbar apagado
+  vec3 lime = vec3(0.804, 0.945, 0.231);   // #CDF13B
+  vec3 peri = vec3(0.357, 0.549, 1.0);     // #5B8CFF
+
+  vec3 c = mix(ink, jam, stuck * (1.0 - uFusion) * 0.85);
+  c = mix(c, lime, clamp(P.z, 0.0, 1.0) * uFusion);
+  c = mix(c, peri, clamp(V.z, 0.0, 1.0));
+  vCol = c;
+
+  // P.z negativo = tramo de retorno fuera de escena: el grano se apaga.
+  float vis = 1.0 + min(P.z, 0.0);
+  vW = (0.5 + 0.5 * smoothstep(0.0, 0.45, sp)) * clamp(vis, 0.0, 1.0);
+  gl_PointSize = uPointSize * (1.0 + sp * 1.5);
+}`;
+
+export const FS_POINTS = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+in float vW;
+out vec4 frag;
+void main() {
+  vec2 d = gl_PointCoord - 0.5;
+  float a = exp(-dot(d, d) * 9.0);
+  frag = vec4(vCol * a * vW, a * vW);
+}`;
+
+/** Desvanece el acumulador: produce las estelas. */
+export const FS_DECAY = `#version 300 es
+precision mediump float;
+uniform sampler2D uSrc;
+uniform vec2 uInvSize;
+uniform float uDecay;
+out vec4 frag;
+void main() {
+  frag = texture(uSrc, gl_FragCoord.xy * uInvSize) * uDecay;
+}`;
+
+/** Composición final: la densidad de granos "entinta" el papel crema. */
+export const FS_COMP = `#version 300 es
+precision mediump float;
+uniform sampler2D uAccum;
+uniform vec2 uInvSize;
+uniform vec3 uPaper;
+uniform float uGain;
+out vec4 frag;
+void main() {
+  vec2 uv = gl_FragCoord.xy * uInvSize;
+  vec4 a = texture(uAccum, uv);
+  float dns = a.a;
+  vec3 ink = a.rgb / max(dns, 1e-4);
+  float k = 1.0 - exp(-dns * uGain);
+  vec3 col = mix(uPaper, ink, clamp(k, 0.0, 1.0));
+  vec2 c = uv - 0.5;
+  col *= 1.0 - 0.16 * dot(c, c);
+  float dth = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  col += (dth - 0.5) / 255.0;
+  frag = vec4(col, 1.0);
+}`;
