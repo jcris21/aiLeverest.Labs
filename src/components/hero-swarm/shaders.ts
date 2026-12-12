@@ -60,8 +60,13 @@ uniform ivec2 uGrid;
 uniform int uLutW;
 uniform float uDt;
 uniform float uTime;
+uniform float uNoiseTime;   // reloj aparte para el ruido curl: nunca se congela
+                            // (ver engine.ts) para que el enjambre no quede
+                            // atrapado en un campo de ruido estático al pausar
+                            // el tiempo de fase (debug ?seek&hold).
 uniform float uDisperse;    // 0 = titular, 1 = diagrama
-uniform float uFusion;      // 0 = cuatro áreas atascadas, 1 = una sola operación
+uniform float uFusion;      // 0 = diagrama "antes" atascado, 1 = núcleo formado
+uniform float uLiftOff;     // 0 = posado, 1 = elevado y a punto de desvanecerse
 uniform float uAspect;
 uniform vec2 uPointer;
 uniform float uPointerAmt;
@@ -113,13 +118,14 @@ void main() {
 
   vec2 d = target - P.xy;
   // Resorte casi críticamente amortiguado: los granos se asientan sobre el
-  // camino en vez de oscilar alrededor.
-  float k = mix(26.0, 55.0, uFusion);
+  // camino en vez de oscilar alrededor. Al elevarse (§11.0.1/§11.1 paso 4) el
+  // resorte se afloja para que el grano deje de perseguir el camino.
+  float k = mix(26.0, 55.0, uFusion) * (1.0 - 0.85 * uLiftOff);
   vec2 acc = d * k;
-  acc -= V.xy * (1.8 * sqrt(k));
+  acc -= V.xy * (1.8 * sqrt(max(k, 1.0)));
 
   // Bandada: ruido curl, fuerte mientras hay caos y casi nulo ya fusionado.
-  vec2 q = vec2(P.x * uAspect, P.y) * 5.0 + vec2(uTime * 0.24, -uTime * 0.17);
+  vec2 q = vec2(P.x * uAspect, P.y) * 5.0 + vec2(uNoiseTime * 0.24, -uNoiseTime * 0.17);
   acc += curl(q) * mix(0.30, 0.05, uFusion) * (0.45 + h.y);
 
   // Puntero: repele de cerca.
@@ -140,6 +146,11 @@ void main() {
     acc += (rd / rr) * ring * R.w * 2.6;
     heat = max(heat, ring * 1.2);
   }
+
+  // Se eleva y se retira: empuje hacia arriba + dispersión lateral leve, no un
+  // simple fundido en el sitio (hero-swarm-v2-spec.md §11.1 paso 4).
+  acc += vec2(0.0, -0.55) * uLiftOff;
+  acc += (h - 0.5) * 0.6 * uLiftOff;
 
   V.xy += acc * dt;
   V.xy *= 0.992;
@@ -269,6 +280,7 @@ uniform sampler2D uAccum;
 uniform vec2 uInvSize;
 uniform vec3 uPaper;
 uniform float uGain;
+uniform float uFade; // 1 = enjambre visible, 0 = ya retirado del todo (§11.0.1)
 out vec4 frag;
 void main() {
   vec2 uv = gl_FragCoord.xy * uInvSize;
@@ -279,6 +291,7 @@ void main() {
   vec3 col = mix(uPaper, ink, clamp(k, 0.0, 1.0));
   vec2 c = uv - 0.5;
   col *= 1.0 - 0.16 * dot(c, c);
+  col = mix(uPaper, col, uFade);
   float dth = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   col += (dth - 0.5) / 255.0;
   frag = vec4(col, 1.0);

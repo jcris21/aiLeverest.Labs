@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AREAS, GOVERNANCE_EDGES, areaCenters, mapX } from "./layout";
+import {
+  coreRadius,
+  corePoint,
+  coreWireframe,
+  inputCenters,
+  layerCenters,
+  LAYER1_COUNT,
+  mapX,
+  outputCenters,
+} from "./layout";
 import type { HeroEngine, Phase } from "./engine";
 
 const INK = "#1A1A1A";
@@ -13,30 +22,36 @@ const PERI_DARK = "#2F4FB8"; // periwinkle oscurecido para texto sobre lime/pape
 const FRAME = "#111111";
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
+// Paleta de alerta para el diagrama "antes" (hero-swarm-v2-spec.md §11.2).
+const ALERT = "#C24A2B";
+const ALERT_SOFT = "rgba(194,74,43,.18)";
+
 /** Rastro tipo cometa: varias copias desvanecidas del mismo pulso, desfasadas
  * sobre el mismo recorrido — reemplaza la "bola sólida" por luz con estela
- * (hero-swarm-v2-spec.md §9.2.2). */
+ * (hero-swarm-v2-spec.md §9.2.2 / §11.6). */
 function Comet({
   path,
   dur,
   color,
   r = 0.75,
   count = 4,
+  begin = 0,
 }: {
   path: string;
   dur: number;
   color: string;
   r?: number;
   count?: number;
+  begin?: number;
 }) {
   return (
     <>
       {Array.from({ length: count }).map((_, i) => (
-        <circle key={i} r={Math.max(0.12, r - i * (r * 0.26))} opacity={0.85 - i * 0.2} fill={color}>
+        <circle key={i} r={Math.max(0.1, r - i * (r * 0.26))} opacity={0.85 - i * 0.2} fill={color}>
           <animateMotion
             dur={`${dur}s`}
             repeatCount="indefinite"
-            begin={`${-i * dur * 0.09}s`}
+            begin={`${begin - i * dur * 0.09}s`}
             path={path}
           />
         </circle>
@@ -45,240 +60,242 @@ function Comet({
   );
 }
 
-/** Nodo-chip del diagrama de embotellado: mismo lenguaje de marca que el CTA
- * (relleno papel/lime, borde 2px, sombra dura desplazada en vez de blur). */
+/** Nodo-chip: mismo lenguaje de marca que el CTA (relleno papel/lime/alerta,
+ * borde 2px, sombra dura desplazada en vez de blur). */
 function Chip({
   x,
   y,
   r,
-  bottleneck,
+  fill,
   keyId,
 }: {
   x: number;
   y: number;
   r: number;
-  bottleneck?: boolean;
+  fill: string;
   keyId: string | number;
 }) {
   return (
     <g key={keyId}>
-      <circle cx={x + 0.55} cy={y + 0.55} r={r} fill={FRAME} />
-      <circle cx={x} cy={y} r={r} fill={bottleneck ? LIME : "#FFF6E6"} stroke={FRAME} strokeWidth={0.32} />
+      <circle cx={x + 0.5} cy={y + 0.5} r={r} fill={FRAME} />
+      <circle cx={x} cy={y} r={r} fill={fill} stroke={FRAME} strokeWidth={0.3} />
     </g>
   );
 }
 
-/** Conector con flecha y grosor que se adelgaza hacia el cuello de botella. */
+/** Conector con flecha y leve curva (no línea técnica recta). */
 function TaperLink({
   from,
   to,
   keyId,
   markerId,
+  stroke = FRAME,
+  opacity = 0.82,
+  width = 0.38,
+  dashed = false,
 }: {
   from: [number, number];
   to: [number, number];
   keyId: string | number;
   markerId: string;
+  stroke?: string;
+  opacity?: number;
+  width?: number;
+  dashed?: boolean;
 }) {
   const [x1, y1] = from;
   const [x2, y2] = to;
   const mx = (x1 + x2) / 2;
   const my = (y1 + y2) / 2;
-  // Ligera curva (no recto) para que el conjunto se lea como trazo de diseño,
-  // no como línea técnica.
   const nx = -(y2 - y1);
   const ny = x2 - x1;
   const len = Math.hypot(nx, ny) || 1;
-  const bend = 0.06 * len;
+  const bend = 0.05 * len;
   const cx1 = mx + (nx / len) * bend;
   const cy1 = my + (ny / len) * bend;
   return (
     <path
       key={keyId}
       d={`M ${x1} ${y1} Q ${cx1} ${cy1} ${x2} ${y2}`}
-      stroke={FRAME}
-      strokeWidth={0.4}
+      stroke={stroke}
+      strokeWidth={width}
+      strokeDasharray={dashed ? "0.9,0.9" : undefined}
       fill="none"
-      opacity={0.82}
+      opacity={opacity}
       markerEnd={`url(#${markerId})`}
     />
   );
 }
 
-/** Glifo de diagnóstico, trazado (sin relleno) dentro del nodo de cuello de
- * botella — da lectura inmediata del problema de negocio por área. */
-function DiagGlyph({ areaIndex, x, y, r }: { areaIndex: number; x: number; y: number; r: number }) {
-  const g = r * 0.52;
+/** Glifo de diagnóstico por área, trazado (sin relleno) dentro del nodo de
+ * entrada — da lectura inmediata del problema de negocio (§4/§9.1). */
+function DiagGlyph({ areaIndex, x, y, r, color = FRAME }: { areaIndex: number; x: number; y: number; r: number; color?: string }) {
+  const g = r * 0.5;
   if (areaIndex === 0) {
-    // Ventas: triángulo invertido (embudo).
     return (
-      <path
-        d={`M ${x - g} ${y - g * 0.7} L ${x + g} ${y - g * 0.7} L ${x} ${y + g * 0.8} Z`}
-        fill="none"
-        stroke={FRAME}
-        strokeWidth={0.26}
-      />
+      <path d={`M ${x - g} ${y - g * 0.7} L ${x + g} ${y - g * 0.7} L ${x} ${y + g * 0.8} Z`} fill="none" stroke={color} strokeWidth={0.24} />
     );
   }
   if (areaIndex === 1) {
-    // Operaciones: X (cruce).
     return (
-      <g stroke={FRAME} strokeWidth={0.26}>
+      <g stroke={color} strokeWidth={0.24}>
         <path d={`M ${x - g} ${y - g} L ${x + g} ${y + g}`} />
         <path d={`M ${x + g} ${y - g} L ${x - g} ${y + g}`} />
       </g>
     );
   }
   if (areaIndex === 2) {
-    // Finanzas: tres líneas apiladas (cola/lista).
     return (
-      <g stroke={FRAME} strokeWidth={0.26}>
+      <g stroke={color} strokeWidth={0.24}>
         <path d={`M ${x - g} ${y - g * 0.6} L ${x + g} ${y - g * 0.6}`} />
         <path d={`M ${x - g} ${y} L ${x + g} ${y}`} />
         <path d={`M ${x - g} ${y + g * 0.6} L ${x + g} ${y + g * 0.6}`} />
       </g>
     );
   }
-  // Atención: arco incompleto (rueda que se satura).
   const a0 = -Math.PI * 0.65;
   const a1 = Math.PI * 0.55;
   const p0: [number, number] = [x + Math.cos(a0) * g, y + Math.sin(a0) * g];
   const p1: [number, number] = [x + Math.cos(a1) * g, y + Math.sin(a1) * g];
+  return <path d={`M ${p0[0]} ${p0[1]} A ${g} ${g} 0 1 1 ${p1[0]} ${p1[1]}`} fill="none" stroke={color} strokeWidth={0.24} />;
+}
+
+/** Glifo de chip IA (cuadrado redondeado con icono de chip), para los nodos
+ * del diagrama "después" (§11.3/§11.5). */
+function AiChip({ x, y, r, keyId }: { x: number; y: number; r: number; keyId: string | number }) {
+  const s = r * 1.5;
   return (
-    <path
-      d={`M ${p0[0]} ${p0[1]} A ${g} ${g} 0 1 1 ${p1[0]} ${p1[1]}`}
-      fill="none"
-      stroke={FRAME}
-      strokeWidth={0.26}
-    />
+    <g key={keyId}>
+      <rect x={x - s / 2 + 0.5} y={y - s / 2 + 0.5} width={s} height={s} rx={s * 0.26} fill={FRAME} />
+      <rect x={x - s / 2} y={y - s / 2} width={s} height={s} rx={s * 0.26} fill={PERI} stroke={FRAME} strokeWidth={0.28} />
+      <rect x={x - s * 0.22} y={y - s * 0.22} width={s * 0.44} height={s * 0.44} fill="none" stroke="#FFF6E6" strokeWidth={0.22} />
+    </g>
   );
 }
 
 /**
- * Diagrama de embotellado propio de cada área, en % del lienzo, en las mismas
- * coordenadas que el enjambre (ver hero-swarm-v2-spec.md §4.1/§9.1). Nodos
- * tipo chip de marca + conectores con flecha/adelgazamiento + glifo de
- * diagnóstico + etiqueta + tarjeta de fondo — no primitivas SVG desnudas.
+ * Núcleo único de IA: anillo doble + glow (identidad) + wireframe de esfera
+ * (meridianos/paralelos fijos, §11.4) construido enteramente en WebGL2 + SVG,
+ * sin Three.js ni un segundo contexto.
  */
-function BottleneckGlyph({
-  areaIndex,
-  cx,
-  cy,
-  narrow,
-}: {
-  areaIndex: number;
-  cx: number;
-  cy: number;
-  narrow: boolean;
-}) {
-  const s = narrow ? 5.5 : 7.2;
-  const markerId = `bnArrow${areaIndex}`;
-  const nodeR = narrow ? 1.5 : 1.85;
-
-  let pts: Array<[number, number]>;
-  let bottleneckIdx: number;
-  let closed = false;
-  if (areaIndex === 0) {
-    // Ventas: embudo que se angosta.
-    pts = [
-      [cx - s, cy - s * 0.75],
-      [cx - s * 0.32, cy - s * 0.18],
-      [cx, cy],
-      [cx + s * 0.32, cy + s * 0.18],
-      [cx + s, cy + s * 0.75],
-    ];
-    bottleneckIdx = 2;
-  } else if (areaIndex === 1) {
-    // Operaciones: cruce que se bloquea.
-    pts = [
-      [cx - s, cy - s * 0.85],
-      [cx, cy],
-      [cx + s, cy - s * 0.85],
-      [cx, cy],
-      [cx + s, cy + s * 0.85],
-      [cx, cy],
-      [cx - s, cy + s * 0.85],
-    ];
-    bottleneckIdx = 1; // el centro se repite; se dibuja un único chip ahí
-  } else if (areaIndex === 2) {
-    // Finanzas: cola serial.
-    pts = [
-      [cx - s, cy],
-      [cx - s * 0.45, cy],
-      [cx + s * 0.15, cy],
-      [cx + s * 0.75, cy],
-      [cx + s, cy],
-    ];
-    bottleneckIdx = 0;
-  } else {
-    // Atención: rueda que se satura.
-    const steps = 7;
-    pts = Array.from({ length: steps }, (_, i) => {
-      const ang = (i / steps) * Math.PI * 2 - Math.PI / 2;
-      return [cx + Math.cos(ang) * s * 0.9, cy + Math.sin(ang) * s * 0.9] as [number, number];
-    });
-    bottleneckIdx = 0;
-    closed = true;
-  }
-
-  // Nodos únicos (sin duplicar el centro repetido del cruce de Operaciones).
-  const uniquePts =
-    areaIndex === 1
-      ? [pts[0], pts[1], pts[2], pts[4], pts[6]]
-      : pts;
-  const uniqueBottleneck = areaIndex === 1 ? 1 : bottleneckIdx;
-
-  const links: Array<{ from: [number, number]; to: [number, number] }> =
-    areaIndex === 1
-      ? [
-          { from: pts[0], to: pts[1] },
-          { from: pts[1], to: pts[2] },
-          { from: pts[3], to: pts[4] },
-          { from: pts[4], to: pts[5] },
-        ]
-      : pts.slice(0, -1).map((p, i) => ({ from: p, to: pts[i + 1] }));
-  if (closed) links.push({ from: pts[pts.length - 1], to: pts[0] });
-
-  const minX = Math.min(...uniquePts.map((p) => p[0])) - 1.6;
-  const maxX = Math.max(...uniquePts.map((p) => p[0])) + 1.6;
-  const minY = Math.min(...uniquePts.map((p) => p[1])) - 1.6;
-  const maxY = Math.max(...uniquePts.map((p) => p[1])) + 2.6;
-  const bn = uniquePts[uniqueBottleneck];
-
+function CoreGlyph({ cx, cy, r, active }: { cx: number; cy: number; r: number; active: boolean }) {
+  const wire = coreWireframe();
   return (
-    <g>
-      {/* Tarjeta de fondo sutil: separa el diagrama de producto de la textura
-          de granos (§9.1.5). */}
-      <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} rx={2.2} fill="rgba(255,255,255,.4)" />
-      <defs>
-        <marker
-          id={markerId}
-          viewBox="0 0 10 10"
-          refX={8}
-          refY={5}
-          markerWidth={3.4}
-          markerHeight={3.4}
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 0 L 10 5 L 0 10 z" fill={FRAME} opacity={0.82} />
-        </marker>
-      </defs>
-      {links.map((l, i) => (
-        <TaperLink key={i} from={l.from} to={l.to} keyId={i} markerId={markerId} />
+    <g style={{ opacity: active ? 1 : 0, transition: "opacity .7s ease" }}>
+      <circle cx={cx} cy={cy} r={r * 1.5} fill={LIME} opacity={0.32} filter="url(#aiGlow)" />
+      {wire.map((line, i) => (
+        <path
+          key={i}
+          d={`M ${line.map(([x, y]) => `${cx + x * r} ${cy + y * r}`).join(" L ")}`}
+          fill="none"
+          stroke={FRAME}
+          strokeWidth={0.14}
+          opacity={0.38}
+        />
       ))}
-      {uniquePts.map((p, i) => (
-        <Chip key={i} x={p[0]} y={p[1]} r={i === uniqueBottleneck ? nodeR * 1.25 : nodeR} bottleneck={i === uniqueBottleneck} keyId={i} />
-      ))}
-      <DiagGlyph areaIndex={areaIndex} x={bn[0]} y={bn[1]} r={nodeR * 1.25} />
+      <circle cx={cx} cy={cy} r={r * 0.34} fill="none" stroke={FRAME} strokeWidth={0.2} opacity={0.6} />
+      <circle cx={cx} cy={cy} r={r * 0.22} fill="none" stroke={FRAME} strokeWidth={0.2} opacity={0.4} />
       <text
-        x={bn[0]}
-        y={maxY - 0.6}
+        x={cx}
+        y={cy + r + 3.2}
         textAnchor="middle"
         fontFamily={MONO}
-        fontSize={narrow ? 2.1 : 2.4}
-        letterSpacing="0.05em"
-        fill={MUTED}
+        fontSize={2.3}
+        letterSpacing="0.08em"
+        fill={PERI_DARK}
       >
+        núcleo IA
+      </text>
+    </g>
+  );
+}
+
+/**
+ * Diagrama "antes" (§11.2, estilo input.jpg): inputs → cruce caótico → cuello
+ * de botella rojo con ícono de advertencia → salidas rotas/dispersas. Vivo
+ * desde la carga (pulsos erráticos), sin esperar al enjambre.
+ */
+function BeforeDiagram({
+  narrow,
+  inputs,
+  layer1,
+  layer2,
+  core,
+}: {
+  narrow: boolean;
+  inputs: Array<[number, number]>;
+  layer1: Array<[number, number]>;
+  layer2: Array<[number, number]>;
+  core: [number, number];
+}) {
+  const nodeR = narrow ? 1.4 : 1.7;
+  return (
+    <g>
+      <defs>
+        <marker id="beforeArrow" viewBox="0 0 10 10" refX={8} refY={5} markerWidth={3.2} markerHeight={3.2} orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill={ALERT} opacity={0.8} />
+        </marker>
+      </defs>
+      {/* inputs -> capa 1, líneas que se cruzan (lectura de caos) */}
+      {inputs.map((p, i) =>
+        layer1.map((q, j) => {
+          const cross = Math.abs(i - j) >= 2; // solo algunas cruzan, no todas-con-todas
+          if (!cross && i !== j && Math.abs(i - j) !== 1) return null;
+          return (
+            <TaperLink
+              key={`i${i}l${j}`}
+              from={p}
+              to={q}
+              keyId={`i${i}l${j}`}
+              markerId="beforeArrow"
+              stroke={ALERT}
+              opacity={cross ? 0.5 : 0.75}
+              width={0.3}
+            />
+          );
+        }),
+      )}
+      {/* capa 1 -> capa 2, hacia el cuello de botella */}
+      {layer1.map((p, i) =>
+        layer2.map((q, j) => {
+          if (Math.abs(i - j) > 1.6) return null;
+          return <TaperLink key={`l1l2${i}${j}`} from={p} to={q} keyId={`l1l2${i}${j}`} markerId="beforeArrow" stroke={ALERT} opacity={0.6} width={0.3} />;
+        }),
+      )}
+      {/* capa 2 -> cuello de botella (núcleo), líneas que se bloquean */}
+      {layer2.map((p, i) => (
+        <TaperLink key={`l2c${i}`} from={p} to={core} keyId={`l2c${i}`} markerId="beforeArrow" stroke={ALERT} opacity={0.65} width={0.34} />
+      ))}
+      {/* salidas rotas/dispersas: no llegan limpias (§11.2) */}
+      {layer2.map((p, i) => {
+        const brokenEnd: [number, number] = [p[0] + (narrow ? 3 : 4), p[1] + (i % 2 ? 2.2 : -2.2)];
+        return <TaperLink key={`broken${i}`} from={p} to={brokenEnd} keyId={`broken${i}`} markerId="beforeArrow" stroke={ALERT} opacity={0.3} width={0.24} dashed />;
+      })}
+
+      {inputs.map((p, i) => (
+        <g key={i}>
+          <Chip x={p[0]} y={p[1]} r={nodeR} fill="#FFF6E6" keyId={`in${i}`} />
+          <DiagGlyph areaIndex={i} x={p[0]} y={p[1]} r={nodeR} />
+        </g>
+      ))}
+      {layer1.map((p, i) => (
+        <Chip key={`L1-${i}`} x={p[0]} y={p[1]} r={nodeR * 0.8} fill="#FFF6E6" keyId={`L1-${i}`} />
+      ))}
+      {layer2.map((p, i) => (
+        <Chip key={`L2-${i}`} x={p[0]} y={p[1]} r={nodeR * 0.8} fill="#FFF6E6" keyId={`L2-${i}`} />
+      ))}
+
+      {/* cúmulo de cuello de botella: denso, rojo, con ícono de advertencia */}
+      <circle cx={core[0]} cy={core[1]} r={nodeR * 2.6} fill={ALERT_SOFT} filter="url(#aiGlow)" />
+      <Chip x={core[0]} y={core[1]} r={nodeR * 1.5} fill={ALERT} keyId="bottleneck-core" />
+      <path
+        d={`M ${core[0]} ${core[1] - nodeR * 0.85} L ${core[0] + nodeR * 0.8} ${core[1] + nodeR * 0.7} L ${core[0] - nodeR * 0.8} ${core[1] + nodeR * 0.7} Z`}
+        fill="none"
+        stroke="#FFF6E6"
+        strokeWidth={0.3}
+      />
+      <circle cx={core[0]} cy={core[1] - nodeR * 0.1} r={0.18} fill="#FFF6E6" />
+      <text x={core[0]} y={core[1] + nodeR * 3.1} textAnchor="middle" fontFamily={MONO} fontSize={narrow ? 2 : 2.2} letterSpacing="0.05em" fill={ALERT}>
         cuello de botella
       </text>
     </g>
@@ -286,64 +303,95 @@ function BottleneckGlyph({
 }
 
 /**
- * Pulsos de red neuronal, en dos niveles (hero-swarm-v2-spec.md §5.1/§9.2):
- *  - locales: líneas tenues entre granos dentro de cada núcleo propio, con
- *    un pulso de luz con estela (no una bola sólida).
- *  - de gobernanza: líneas curvas permanentes entre los 4 núcleos, con
- *    pulsos viajando, en periwinkle sobre el núcleo lime.
- * Ambas usan el filtro `aiGlow` (duplicado desenfocado detrás de la versión
- * nítida) para que se lean como señal/energía, no como línea vectorial plana.
+ * Diagrama "después" (§11.3, estilo Output.jpg): mismos inputs, capas ahora
+ * son chips de IA, núcleo central 3D con check + badge, salidas limpias y
+ * etiquetadas, pulsos continuos input→output.
  */
-function LocalPulse({ cx, cy, seed }: { cx: number; cy: number; seed: number }) {
-  const r = 3.1;
-  const angles = [seed * 1.7, seed * 1.7 + 2.3, seed * 1.7 + 4.5];
-  const pts = angles.map((a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r] as const);
-  const path = `M ${pts.map(([x, y]) => `${x} ${y}`).join(" L ")} Z`;
+function AfterDiagram({
+  narrow,
+  inputs,
+  layer1,
+  layer2,
+  core,
+  outputs,
+  showCore,
+}: {
+  narrow: boolean;
+  inputs: Array<[number, number]>;
+  layer1: Array<[number, number]>;
+  layer2: Array<[number, number]>;
+  core: [number, number];
+  outputs: Array<[number, number]>;
+  showCore: boolean;
+}) {
+  const nodeR = narrow ? 1.4 : 1.7;
+  const allLayer = [...layer1, ...layer2];
   return (
-    <g>
-      {/* Glifo de identidad del núcleo: anillo doble + glow (§9.2.4) — da al
-          núcleo entidad propia en vez de leerse solo como mancha de color. */}
-      <circle cx={cx} cy={cy} r={4.2} fill={LIME} opacity={0.3} filter="url(#aiGlow)" />
-      <circle cx={cx} cy={cy} r={3.0} fill="none" stroke={FRAME} strokeWidth={0.16} opacity={0.5} />
-      <circle cx={cx} cy={cy} r={2.25} fill="none" stroke={FRAME} strokeWidth={0.16} opacity={0.35} />
+    <g style={{ opacity: showCore ? 1 : 0, transition: "opacity .8s ease" }}>
+      <defs>
+        <marker id="afterArrow" viewBox="0 0 10 10" refX={8} refY={5} markerWidth={3.2} markerHeight={3.2} orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill={PERI_DARK} opacity={0.85} />
+        </marker>
+      </defs>
+      {inputs.map((p, i) => (
+        <TaperLink key={`ai${i}`} from={p} to={layer1[Math.min(i, layer1.length - 1)]} keyId={`ai${i}`} markerId="afterArrow" stroke={PERI} opacity={0.55} width={0.28} />
+      ))}
+      {layer1.map((p, i) => (
+        <TaperLink key={`al1${i}`} from={p} to={layer2[Math.min(i, layer2.length - 1)]} keyId={`al1${i}`} markerId="afterArrow" stroke={PERI} opacity={0.55} width={0.28} />
+      ))}
+      {layer2.map((p, i) => (
+        <TaperLink key={`al2${i}`} from={p} to={core} keyId={`al2${i}`} markerId="afterArrow" stroke={PERI} opacity={0.6} width={0.3} />
+      ))}
+      {outputs.map((p, i) => (
+        <TaperLink key={`ao${i}`} from={core} to={p} keyId={`ao${i}`} markerId="afterArrow" stroke="#2F8F5B" opacity={0.7} width={0.32} />
+      ))}
 
-      <g opacity={0.55}>
-        {pts.map(([x, y], i) => {
-          const [nx, ny] = pts[(i + 1) % pts.length];
-          return (
-            <path key={i} d={`M ${x} ${y} L ${nx} ${ny}`} stroke={LIME} strokeWidth={0.22} opacity={0.5} />
-          );
-        })}
-      </g>
-      <g filter="url(#aiGlow)" opacity={0.7}>
-        <Comet path={path} dur={2.6 + seed} color={PERI} r={0.5} count={3} />
-      </g>
-      <Comet path={path} dur={2.6 + seed} color={PERI} r={0.5} count={3} />
-    </g>
-  );
-}
+      {inputs.map((p, i) => (
+        <g key={`in${i}`}>
+          <Chip x={p[0]} y={p[1]} r={nodeR} fill="#FFF6E6" keyId={`in${i}`} />
+          <DiagGlyph areaIndex={i} x={p[0]} y={p[1]} r={nodeR} color={PERI_DARK} />
+        </g>
+      ))}
+      {allLayer.map((p, i) => (
+        <AiChip key={`chip${i}`} x={p[0]} y={p[1]} r={nodeR * 0.72} keyId={`chip${i}`} />
+      ))}
+      {outputs.map((p, i) => (
+        <g key={`out${i}`}>
+          <path
+            d={`M ${p[0] - 1.6} ${p[1]} L ${p[0] - 0.8} ${p[1] - 1.4} L ${p[0] + 0.8} ${p[1] - 1.4} L ${p[0] + 1.6} ${p[1]} L ${p[0] + 0.8} ${p[1] + 1.4} L ${p[0] - 0.8} ${p[1] + 1.4} Z`}
+            fill="#FFF6E6"
+            stroke={FRAME}
+            strokeWidth={0.3}
+          />
+          <text x={p[0] + (narrow ? 2.4 : 2.9)} y={p[1] + 0.6} fontFamily={MONO} fontSize={narrow ? 1.7 : 1.9} fill={MUTED} textAnchor="start">
+            resultado {i + 1}
+          </text>
+        </g>
+      ))}
 
-function GovernanceLayer({ centers }: { centers: Array<[number, number]> }) {
-  return (
-    <g>
-      {GOVERNANCE_EDGES.map(([a, b], i) => {
-        const [x1, y1] = centers[a];
-        const [x2, y2] = centers[b];
-        const mx = (x1 + x2) / 2;
-        const my = (y1 + y2) / 2;
-        // Curva cuadrática con control desplazado hacia afuera del cuadro:
-        // evita que el perímetro se lea como un rectángulo literal (§9.2.1).
-        const ccx = (mx - 50) * 0.16 + mx;
-        const ccy = (my - 50) * 0.16 + my;
-        const d = `M ${x1} ${y1} Q ${ccx} ${ccy} ${x2} ${y2}`;
-        const dur = 2.4 + i * 0.4;
+      <Chip x={core[0]} y={core[1]} r={nodeR * 1.3} fill={LIME} keyId="core-badge-bg" />
+      <text
+        x={core[0]}
+        y={core[1] - nodeR * 2.1}
+        textAnchor="middle"
+        fontFamily={MONO}
+        fontSize={narrow ? 2 : 2.3}
+        fontWeight={700}
+        letterSpacing="0.04em"
+        fill={INK}
+      >
+        10x ✓
+      </text>
+
+      {/* pulsos continuos input→output, atravesando el núcleo (§11.6) */}
+      {inputs.map((p, i) => {
+        const path = `M ${p[0]} ${p[1]} L ${layer1[Math.min(i, layer1.length - 1)][0]} ${layer1[Math.min(i, layer1.length - 1)][1]} L ${layer2[Math.min(i, layer2.length - 1)][0]} ${layer2[Math.min(i, layer2.length - 1)][1]} L ${core[0]} ${core[1]} L ${outputs[Math.min(i, outputs.length - 1)][0]} ${outputs[Math.min(i, outputs.length - 1)][1]}`;
         return (
-          <g key={i}>
-            <path d={d} stroke={PERI} strokeWidth={0.26} opacity={0.42} fill="none" />
+          <g key={`pulse${i}`}>
             <g filter="url(#aiGlow)" opacity={0.8}>
-              <Comet path={`${d} L ${x1} ${y1}`} dur={dur} color={PERI} r={0.85} count={4} />
+              <Comet path={path} dur={3.4 + i * 0.4} color={PERI} r={0.7} count={3} begin={i * 0.6} />
             </g>
-            <Comet path={`${d} L ${x1} ${y1}`} dur={dur} color={PERI} r={0.85} count={4} />
+            <Comet path={path} dur={3.4 + i * 0.4} color={PERI} r={0.7} count={3} begin={i * 0.6} />
           </g>
         );
       })}
@@ -388,13 +436,13 @@ function MetricChip({
       style={{
         position: "absolute",
         left: `${cx * 100}%`,
-        top: `${(cy + 0.135) * 100}%`,
+        top: `${(cy - 0.075) * 100}%`,
         transform: "translate(-50%, -50%)",
         display: "flex",
         alignItems: "center",
         gap: 6,
         fontFamily: MONO,
-        fontSize: narrow ? 9.5 : 11,
+        fontSize: narrow ? 9 : 10.5,
         letterSpacing: "0.02em",
         whiteSpace: "nowrap",
         pointerEvents: "none",
@@ -422,9 +470,10 @@ const METRICS = [
 
 const CAPTION: Record<Phase, string> = {
   title: "el enjambre se posa sobre la organización",
-  bottleneck: "01 · cuatro áreas, cuatro flujos embotellados",
-  core: "02 · cada área forma su propio núcleo de IA",
-  governance: "03 · núcleos propios, gobernados por una capa superior",
+  before: "01 · cuatro áreas, un solo flujo embotellado",
+  core: "02 · se forma el núcleo único de IA",
+  liftoff: "el enjambre se eleva y se retira",
+  after: "03 · el flujo opera, gobernado por el núcleo de IA",
 };
 
 export default function HeroSwarm() {
@@ -475,6 +524,8 @@ export default function HeroSwarm() {
       });
       engineRef.current = engine;
       setLive(!!engine);
+      // Objeto de debug (hero-swarm-v2-spec.md §11.7): window.__heroSwarm.
+      (window as unknown as { __heroSwarm?: HeroEngine | null }).__heroSwarm = engine;
       if (params.has("debug")) {
         const id = setInterval(() => setDiag(engine?.diag() ?? "sin WebGL2 utilizable"), 500);
         diagTimer = id;
@@ -490,6 +541,19 @@ export default function HeroSwarm() {
   }, []);
 
   const titleVisible = !live || phase !== "title";
+  const showAfterMetrics = phase === "core" || phase === "liftoff" || phase === "after";
+  // Replay deshabilitado mientras el recorrido automático corre; se habilita
+  // solo al llegar al estado final (hero-swarm-v2-spec.md §11.0.1).
+  const replayEnabled = !live || phase === "after";
+
+  const inputs = inputCenters(narrow).map(([x, y]) => [x * 100, y * 100] as [number, number]);
+  const layerAll = layerCenters(narrow).map(([x, y]) => [x * 100, y * 100] as [number, number]);
+  const layer1 = layerAll.slice(0, LAYER1_COUNT);
+  const layer2 = layerAll.slice(LAYER1_COUNT);
+  const outputs = outputCenters(narrow).map(([x, y]) => [x * 100, y * 100] as [number, number]);
+  const core = corePoint(narrow);
+  const coreXY: [number, number] = [core[0] * 100, core[1] * 100];
+  const coreR = coreRadius(narrow) * 100;
 
   return (
     <section
@@ -505,11 +569,11 @@ export default function HeroSwarm() {
         borderBottom: "1px solid #D9D2C3",
       }}
     >
-      {/* Escenario del enjambre: detrás del texto en escritorio, debajo en móvil. */}
+      {/* Escenario del diagrama + enjambre: detrás del texto en escritorio, debajo en móvil. */}
       <div
         style={
           narrow
-            ? { position: "relative", order: 2, height: 320, width: "100%" }
+            ? { position: "relative", order: 2, height: 360, width: "100%" }
             : { position: "absolute", inset: 0 }
         }
       >
@@ -526,48 +590,16 @@ export default function HeroSwarm() {
           }}
         />
 
-        {/* Etiquetas de las cuatro áreas, sobre el diagrama. */}
+        {/* Chips de métrica antes/después por área (hero-swarm-v2-spec.md §10),
+            anclados a cada entrada. */}
         {live &&
-          AREAS.map((a, i) => (
-          <div
-            key={a.id}
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              left: `${areaCenters(narrow)[i][0] * 100}%`,
-              top: `${(areaCenters(narrow)[i][1] - 0.145) * 100}%`,
-              transform: "translate(-50%, -50%)",
-              fontFamily: MONO,
-              fontSize: narrow ? 9.5 : 11.5,
-              letterSpacing: "0.14em",
-              textTransform: "uppercase",
-              color: MUTED,
-              whiteSpace: "nowrap",
-              pointerEvents: "none",
-              opacity: phase === "bottleneck" || phase === "core" ? 1 : 0,
-              transition: "opacity .6s ease",
-            }}
-          >
-            {a.es}
-          </div>
-        ))}
-
-        {/* Chips de métrica antes/después por área (hero-swarm-v2-spec.md §10). */}
-        {live &&
-          areaCenters(narrow).map(([x, y], i) => (
-            <MetricChip
-              key={i}
-              cx={x}
-              cy={y}
-              metric={AREA_METRICS[i]}
-              showAfter={phase === "core" || phase === "governance"}
-              narrow={narrow}
-            />
+          inputCenters(narrow).map(([x, y], i) => (
+            <MetricChip key={i} cx={x} cy={y} metric={AREA_METRICS[i]} showAfter={showAfterMetrics} narrow={narrow} />
           ))}
 
-      {/* Diagramas de embotellado (SVG real) + pulsos de red neuronal, en las
-          mismas coordenadas normalizadas que el enjambre WebGL. */}
-      {live && (
+        {/* Diagrama consolidado (SVG real) + núcleo + pulsos, en las mismas
+            coordenadas normalizadas que el enjambre WebGL (§11.8). Visible
+            desde la carga — no espera al primer Replay. */}
         <svg
           aria-hidden="true"
           viewBox="0 0 100 100"
@@ -579,46 +611,53 @@ export default function HeroSwarm() {
               <feGaussianBlur stdDeviation="0.7" />
             </filter>
           </defs>
-          <g style={{ opacity: phase === "bottleneck" ? 1 : 0, transition: "opacity .7s ease" }}>
-            {areaCenters(narrow).map(([x, y], i) => (
-              <BottleneckGlyph key={i} areaIndex={i} cx={x * 100} cy={y * 100} narrow={narrow} />
-            ))}
-          </g>
-          <g style={{ opacity: phase === "core" || phase === "governance" ? 1 : 0, transition: "opacity .7s ease" }}>
-            {areaCenters(narrow).map(([x, y], i) => (
-              <LocalPulse key={i} cx={x * 100} cy={y * 100} seed={i} />
-            ))}
-          </g>
-          <g style={{ opacity: phase === "governance" ? 1 : 0, transition: "opacity .9s ease .1s" }}>
-            <GovernanceLayer centers={areaCenters(narrow).map(([x, y]) => [x * 100, y * 100])} />
-          </g>
-        </svg>
-      )}
 
-      {live && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            left: `${mapX(0.67, narrow) * 100}%`,
-            top: narrow ? "80%" : "64%",
-            transform: "translate(-50%, -50%)",
-            fontFamily: MONO,
-            fontSize: narrow ? 10 : 12,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            color: INK,
-            background: LIME,
-            border: `2px solid ${FRAME}`,
-            borderRadius: 10,
-            padding: "6px 12px",
-            boxShadow: `3px 3px 0 ${FRAME}`,
-            pointerEvents: "none",
-            opacity: phase === "governance" ? 1 : 0,
-            transition: "opacity .8s ease .2s",
-          }}
-        >
-            núcleos de IA operando
+          <g
+            style={{
+              opacity: !live || phase === "title" || phase === "before" ? 1 : 0,
+              transition: "opacity .7s ease",
+            }}
+          >
+            <BeforeDiagram narrow={narrow} inputs={inputs} layer1={layer1} layer2={layer2} core={coreXY} />
+          </g>
+
+          <AfterDiagram
+            narrow={narrow}
+            inputs={inputs}
+            layer1={layer1}
+            layer2={layer2}
+            core={coreXY}
+            outputs={outputs}
+            showCore={phase === "after"}
+          />
+
+          {live && <CoreGlyph cx={coreXY[0]} cy={coreXY[1]} r={coreR} active={phase === "core" || phase === "liftoff" || phase === "after"} />}
+        </svg>
+
+        {live && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: `${mapX(0.855, narrow) * 100}%`,
+              top: narrow ? "88%" : "90%",
+              transform: "translate(-50%, -50%)",
+              fontFamily: MONO,
+              fontSize: narrow ? 10 : 12,
+              letterSpacing: "0.12em",
+              textTransform: "uppercase",
+              color: INK,
+              background: LIME,
+              border: `2px solid ${FRAME}`,
+              borderRadius: 10,
+              padding: "6px 12px",
+              boxShadow: `3px 3px 0 ${FRAME}`,
+              pointerEvents: "none",
+              opacity: phase === "after" ? 1 : 0,
+              transition: "opacity .8s ease .2s",
+            }}
+          >
+            núcleo de IA operando
           </div>
         )}
       </div>
@@ -709,9 +748,8 @@ export default function HeroSwarm() {
               transition: "opacity .9s ease .1s",
             }}
           >
-            Cuatro áreas, cuatro atascos. Posamos inteligencia sobre cada flujo
-            hasta que la organización opera como una sola: simple, ágil y con
-            capacidad de sobra.
+            Cuatro áreas, cuatro atascos. Posamos inteligencia sobre tu operación
+            hasta que opera como una sola: simple, ágil y con capacidad de sobra.
           </p>
 
           <div
@@ -808,7 +846,7 @@ export default function HeroSwarm() {
           </div>
 
           {/* Cifras agregadas (velocidad/agilidad/capacidad), hero-swarm-v2-spec.md
-              §10.1 — solo visibles una vez que los núcleos de IA están operando. */}
+              §10.1 — solo visibles una vez que el núcleo de IA está operando. */}
           {live && (
             <div
               style={{
@@ -816,7 +854,7 @@ export default function HeroSwarm() {
                 display: "flex",
                 flexWrap: "wrap",
                 gap: "20px 0",
-                opacity: phase === "governance" ? 1 : 0,
+                opacity: phase === "after" ? 1 : 0,
                 transition: "opacity .9s ease .3s",
               }}
             >
@@ -884,7 +922,7 @@ export default function HeroSwarm() {
         </pre>
       )}
 
-      {/* Pie del lienzo: estado de la simulación y repetición. */}
+      {/* Pie del lienzo: estado de la simulación y Replay. */}
       {live && (
         <div
           style={{
@@ -911,18 +949,22 @@ export default function HeroSwarm() {
             <span>mueve el cursor · haz clic para lanzar una decisión</span>
             <button
               type="button"
-              onClick={() => engineRef.current?.replay()}
+              disabled={!replayEnabled}
+              onClick={() => replayEnabled && engineRef.current?.replay()}
+              title={replayEnabled ? "Repetir la secuencia completa" : "Disponible cuando el recorrido termine"}
               style={{
                 font: "inherit",
-                cursor: "pointer",
-                color: INK,
+                cursor: replayEnabled ? "pointer" : "not-allowed",
+                color: replayEnabled ? INK : "#B8B2A4",
                 background: "transparent",
-                border: "1px solid #D9D2C3",
+                border: `1px solid ${replayEnabled ? "#D9D2C3" : "#E5E0D4"}`,
                 borderRadius: 6,
                 padding: "6px 10px",
+                opacity: replayEnabled ? 1 : 0.6,
+                transition: "opacity .3s ease, color .3s ease",
               }}
             >
-              repetir ↺
+              Replay ↺
             </button>
           </span>
         </div>

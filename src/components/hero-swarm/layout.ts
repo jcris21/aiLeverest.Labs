@@ -1,12 +1,16 @@
 // Geometría del hero, en coordenadas normalizadas (0..1 sobre el canvas, y hacia abajo).
-// Produce dos "LUT" de caminos cerrados de LUT_W muestras por carril:
-//   B = cuatro áreas de negocio, cada una con su propio diagrama de embotellado
-//       (un patrón distinto por área, ver hero-swarm-v2-spec.md §4)
-//   C = cada área reorganizada alrededor de su propio núcleo de IA — sin tronco
-//       compartido; la capa que conecta los 4 núcleos ("gobernanza") se dibuja
-//       aparte, como overlay SVG, ver HeroSwarm.tsx y GOVERNANCE_EDGES más abajo.
-// Cada muestra guarda (x, y, velocidadLocal, w). w ≥ 0 es la cercanía al núcleo
-// propio del área; w < 0 oculta el grano (tramo de retorno fuera del lienzo).
+// v3 (hero-swarm-v2-spec.md §11.8): un único diagrama de pipeline consolidado,
+// no 4 diagramas de área. Produce dos LUT de caminos cerrados de LUT_W muestras
+// por carril (uno por área, mismo mecanismo de siempre):
+//   B = carril "antes" — cada área cruza el flujo con su propio patrón de caos
+//       (funnel/cruce/cola/rueda, igual que en v2 §4) cerca de la capa de nodos.
+//   C = carril "núcleo" — los 4 carriles orbitan el MISMO CORE_POINT en una
+//       trayectoria esférica proyectada (§11.4): así es como 4 identidades de
+//       área convergen en un solo núcleo sin necesitar Three.js ni un segundo
+//       contexto WebGL.
+// Cada muestra guarda (x, y, velocidadLocal, w). En el carril "antes" w<0 oculta
+// el grano (tramo de retorno fuera del lienzo); en el carril "núcleo" w es una
+// pista de profundidad (0..1) que el shader usa para variar la intensidad lime.
 
 export const LUT_W = 512;
 export const LANES = 4;
@@ -18,32 +22,69 @@ export const AREAS = [
   { id: "atencion", es: "Atención al cliente", en: "Customer service" },
 ] as const;
 
-/** Centro de cada área en el diagrama "antes" (2x2, desplazado a la derecha). */
+const DOMAIN_X0 = 0.42;
+const DOMAIN_X1 = 0.985;
+
+/** Iconos de entrada, uno por área, en el borde izquierdo del diagrama (§11.8). */
+export const INPUT_POINTS: Array<[number, number]> = [
+  [0.44, 0.2],
+  [0.44, 0.4],
+  [0.44, 0.62],
+  [0.44, 0.82],
+];
+
+/** Dos capas de nodos compartidos entre las 4 entradas (§11.8). */
+export const LAYER_POINTS: Array<[number, number]> = [
+  // capa 1, más cerca de las entradas
+  [0.6, 0.18],
+  [0.6, 0.4],
+  [0.6, 0.62],
+  [0.6, 0.84],
+  // capa 2, más cerca del núcleo
+  [0.73, 0.32],
+  [0.73, 0.52],
+  [0.73, 0.74],
+];
+export const LAYER1_COUNT = 4;
+
+/** Núcleo único de IA (§11.4/§11.8) — las 4 áreas convergen aquí. */
+export const CORE_POINT: [number, number] = [0.855, 0.52];
+export const CORE_RADIUS = 0.095;
+
+/** Salidas etiquetadas en el borde derecho (contenido real pendiente, §8/§11.9). */
+export const OUTPUT_POINTS: Array<[number, number]> = [
+  [0.975, 0.18],
+  [0.975, 0.36],
+  [0.975, 0.52],
+  [0.975, 0.68],
+  [0.975, 0.86],
+];
+
+/**
+ * (Histórico v1/v2, no usado en el render de v3 — ver hero-swarm-v2-spec.md
+ * §11.8. Se conserva como referencia/posible toggle, no se borra.)
+ */
 export const AREA_CENTERS: Array<[number, number]> = [
   [0.56, 0.27],
   [0.85, 0.27],
   [0.56, 0.75],
   [0.85, 0.75],
 ];
-
-/**
- * Núcleo de IA propio de cada área (uno por área, no compartido). Cada área
- * resuelve su propio cuello de botella en el mismo lugar donde vive — no hay
- * viaje a un tronco central. La capa de gobernanza que los conecta se dibuja
- * por encima, en React, usando estas mismas coordenadas (ver GOVERNANCE_EDGES).
- */
 export const AREA_CORES: Array<[number, number]> = AREA_CENTERS;
-
-/**
- * Grafo de la capa de gobernanza: qué pares de núcleos de área conecta la IA
- * que los gobierna. Perímetro del 2x2 (arriba, derecha, abajo, izquierda) —
- * ver hero-swarm-v2-spec.md §5.1.2.
- */
 export const GOVERNANCE_EDGES: Array<[number, number]> = [
   [0, 1],
   [1, 3],
   [3, 2],
   [2, 0],
+];
+
+/** Dónde se posa el caos propio de cada área en el carril "antes" — entre su
+ * entrada y la capa de nodos, no en una celda 2x2 aislada (§11.8). */
+const BEFORE_CENTERS: Array<[number, number]> = [
+  [0.52, 0.2],
+  [0.52, 0.4],
+  [0.52, 0.62],
+  [0.52, 0.82],
 ];
 
 type P = [number, number];
@@ -115,10 +156,10 @@ function buildFromControl(ctrl: P[], jam: Array<[number, number]>, core = 0): Fl
 }
 
 /** Ventas: embudo que se angosta — entra ancho, se estrecha en un cuello, vuelve a abrirse. */
-function funnelPath(cx: number, cy: number, seed: number): Float32Array {
+function funnelPath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
   const rnd = mulberry32(seed);
-  const hw = 0.095;
-  const hh = 0.08;
+  const hw = 0.095 * scale;
+  const hh = 0.08 * scale;
   const rot = (rnd() - 0.5) * 0.3;
   const ctrl: P[] = [
     [cx - hw, cy - hh], // boca ancha, arriba-izq
@@ -141,10 +182,10 @@ function funnelPath(cx: number, cy: number, seed: number): Float32Array {
 }
 
 /** Operaciones: cruce que se bloquea — dos lazos que se cruzan en el centro del área. */
-function crossingPath(cx: number, cy: number, seed: number): Float32Array {
+function crossingPath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
   const rnd = mulberry32(seed);
-  const hw = 0.09;
-  const hh = 0.095;
+  const hw = 0.09 * scale;
+  const hh = 0.095 * scale;
   const rot = Math.PI / 4 + (rnd() - 0.5) * 0.2;
   // Figura en forma de "X" cerrada: dos lazos opuestos que comparten el centro.
   const ctrl: P[] = [
@@ -171,10 +212,10 @@ function crossingPath(cx: number, cy: number, seed: number): Float32Array {
 }
 
 /** Finanzas: cola serial — óvalo alargado, un único punto de cola cerca de un extremo. */
-function queuePath(cx: number, cy: number, seed: number): Float32Array {
+function queuePath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
   const rnd = mulberry32(seed);
-  const hw = 0.1;
-  const hh = 0.04;
+  const hw = 0.1 * scale;
+  const hh = 0.04 * scale;
   const rot = (rnd() - 0.5) * 0.25;
   const steps = 10;
   const ctrl: P[] = [];
@@ -192,9 +233,9 @@ function queuePath(cx: number, cy: number, seed: number): Float32Array {
 }
 
 /** Atención: rueda que se satura — anillo con un único punto de fricción que gira despacio. */
-function wheelPath(cx: number, cy: number, seed: number): Float32Array {
+function wheelPath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
   const rnd = mulberry32(seed);
-  const r = 0.085 + rnd() * 0.01;
+  const r = (0.085 + rnd() * 0.01) * scale;
   const squeeze = 0.78 + rnd() * 0.08;
   const steps = 14;
   const ctrl: P[] = [];
@@ -210,37 +251,42 @@ function wheelPath(cx: number, cy: number, seed: number): Float32Array {
 const BOTTLENECKS = [funnelPath, crossingPath, queuePath, wheelPath];
 
 /**
- * Núcleo propio del área: anillo hueco alrededor de AREA_CORES[lane], sin viaje
- * fuera del lienzo — el grano nunca deja su área (ver hero-swarm-v2-spec.md §5).
+ * Trayectoria "esfera" del núcleo único (§11.4): parametrización esférica
+ * (θ,φ) proyectada con perspectiva débil, barrida en espiral conforme u avanza
+ * de 0 a 1 — así cada carril recorre casi toda la superficie en vez de un solo
+ * anillo plano, sin necesitar rotación en tiempo real ni un segundo contexto
+ * WebGL. Los 4 carriles comparten el mismo CORE_POINT con una fase de longitud
+ * distinta, por eso las 4 áreas convergen en un único núcleo.
  */
-function areaCorePath(lane: number): Float32Array {
-  const [cx, cy] = AREA_CORES[lane];
-  const r = 0.052;
-  const steps = 16;
-  const ctrl: P[] = [];
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    ctrl.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.92]);
-  }
-  const pts = closedSpline(ctrl, LUT_W);
+function coreSpherePath(lane: number): Float32Array {
+  const [cx, cy] = CORE_POINT;
+  const R = CORE_RADIUS;
+  const wraps = 9; // vueltas de longitud por barrido polo-a-polo-a-polo
+  const phase = (lane / LANES) * Math.PI * 2;
   const data = new Float32Array(LUT_W * 4);
   for (let i = 0; i < LUT_W; i++) {
-    data[i * 4 + 0] = pts[i][0];
-    data[i * 4 + 1] = pts[i][1];
-    data[i * 4 + 2] = 0.8;
-    data[i * 4 + 3] = 1; // siempre dentro del núcleo — sin tramo oculto
+    const u = i / LUT_W;
+    const theta = (1 - Math.cos(u * Math.PI * 2)) * (Math.PI / 2); // 0 → π → 0
+    const phi = u * Math.PI * 2 * wraps + phase;
+    const x3 = Math.sin(theta) * Math.cos(phi);
+    const y3 = Math.cos(theta);
+    const z3 = Math.sin(theta) * Math.sin(phi);
+    data[i * 4 + 0] = cx + R * x3;
+    data[i * 4 + 1] = cy + R * y3 * 0.94;
+    data[i * 4 + 2] = 0.5; // barrido continuo, sin atasco
+    data[i * 4 + 3] = 0.3 + 0.7 * (0.5 + 0.5 * z3); // profundidad → intensidad lime
   }
   return data;
 }
 
 /** LUT completa (LUT_W x LANES) para un estado. */
-export function buildPaths(kind: "bottleneck" | "core", narrow = false): Float32Array {
+export function buildPaths(kind: "before" | "core", narrow = false): Float32Array {
   const out = new Float32Array(LUT_W * LANES * 4);
   for (let lane = 0; lane < LANES; lane++) {
     const row =
-      kind === "bottleneck"
-        ? BOTTLENECKS[lane](AREA_CENTERS[lane][0], AREA_CENTERS[lane][1], 1000 + lane * 97)
-        : areaCorePath(lane);
+      kind === "before"
+        ? BOTTLENECKS[lane](BEFORE_CENTERS[lane][0], BEFORE_CENTERS[lane][1], 1000 + lane * 97, 0.8)
+        : coreSpherePath(lane);
     out.set(row, lane * LUT_W * 4);
   }
   if (narrow) {
@@ -252,15 +298,66 @@ export function buildPaths(kind: "bottleneck" | "core", narrow = false): Float32
 /**
  * En escritorio el diagrama vive en la mitad derecha, con el texto encima; en
  * móvil el lienzo va debajo del texto y puede usar todo el ancho, así que la
- * franja 0.44–1.00 se estira a 0.10–0.92.
+ * franja de entradas→salidas se estira a casi todo el ancho disponible.
  */
 export function mapX(x: number, narrow: boolean): number {
-  return narrow ? 0.1 + (x - 0.44) * (0.82 / 0.56) : x;
+  return narrow ? 0.08 + (x - DOMAIN_X0) * (0.86 / (DOMAIN_X1 - DOMAIN_X0)) : x;
 }
 
-/** Centros de las cuatro áreas ya adaptados al encuadre. */
+function mapPts(pts: Array<[number, number]>, narrow: boolean): Array<[number, number]> {
+  return pts.map(([x, y]) => [mapX(x, narrow), y] as P);
+}
+
+export function inputCenters(narrow: boolean): Array<[number, number]> {
+  return mapPts(INPUT_POINTS, narrow);
+}
+export function layerCenters(narrow: boolean): Array<[number, number]> {
+  return mapPts(LAYER_POINTS, narrow);
+}
+export function outputCenters(narrow: boolean): Array<[number, number]> {
+  return mapPts(OUTPUT_POINTS, narrow);
+}
+export function corePoint(narrow: boolean): [number, number] {
+  return [mapX(CORE_POINT[0], narrow), CORE_POINT[1]];
+}
+/** Radio del núcleo ya adaptado al encuadre (el estiramiento en móvil no es
+ * uniforme en x, así que se usa un radio algo mayor para compensar). */
+export function coreRadius(narrow: boolean): number {
+  return narrow ? CORE_RADIUS * 1.5 : CORE_RADIUS;
+}
+
+/** Centros de las cuatro áreas ya adaptados al encuadre (histórico, sin uso en v3). */
 export function areaCenters(narrow: boolean): P[] {
   return AREA_CENTERS.map(([x, y]) => [mapX(x, narrow), y] as P);
+}
+
+/**
+ * Meridianos y paralelos del núcleo esférico, en coordenadas UNITARIAS (radio
+ * 1, centro en el origen) — fijos, no rotan en tiempo real (§11.4). El llamador
+ * los escala por `coreRadius(narrow)` y los traslada a `corePoint(narrow)`.
+ */
+export function coreWireframe(): Array<Array<[number, number]>> {
+  const steps = 40;
+  const lines: Array<Array<[number, number]>> = [];
+  for (let p = 1; p <= 4; p++) {
+    const theta = (p / 5) * Math.PI;
+    const line: Array<[number, number]> = [];
+    for (let i = 0; i <= steps; i++) {
+      const phi = (i / steps) * Math.PI * 2;
+      line.push([Math.sin(theta) * Math.cos(phi), Math.cos(theta) * 0.94]);
+    }
+    lines.push(line);
+  }
+  for (let m = 0; m < 6; m++) {
+    const phi = (m / 6) * Math.PI * 2;
+    const line: Array<[number, number]> = [];
+    for (let i = 0; i <= steps; i++) {
+      const theta = (i / steps) * Math.PI;
+      line.push([Math.sin(theta) * Math.cos(phi), Math.cos(theta) * 0.94]);
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 /**
