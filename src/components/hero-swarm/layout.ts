@@ -22,42 +22,52 @@ export const AREAS = [
   { id: "atencion", es: "Atención al cliente", en: "Customer service" },
 ] as const;
 
-const DOMAIN_X0 = 0.42;
+// 0.50 deja margen seguro frente a la columna de texto responsive
+// (clamp(320px,42vw,620px) en HeroSwarm.tsx), cuyo borde derecho cae en
+// ~0.35–0.47 del ancho del viewport en el rango de escritorio 900–1920px.
+// 0.42 (valor anterior) quedaba DENTRO de esa columna en anchos normales
+// (1280–1536px), por eso el diagrama se dibujaba debajo/encima del texto.
+const DOMAIN_X0 = 0.5;
 const DOMAIN_X1 = 0.985;
 
-/** Iconos de entrada, uno por área, en el borde izquierdo del diagrama (§11.8). */
+/** Iconos de entrada, uno por área, en el borde izquierdo del diagrama (§11.8).
+ * x=0.50, igual a DOMAIN_X0: antes empezaba en 0.44, que caía DENTRO de la
+ * columna de texto en escritorio (ver DOMAIN_X0 arriba) y producía el
+ * solapamiento texto/diagrama reportado por cris. Todo el diagrama (inputs,
+ * capas, núcleo, salidas) se desplazó/comprimió en conjunto hacia la derecha
+ * para mantener sus proporciones relativas. */
 export const INPUT_POINTS: Array<[number, number]> = [
-  [0.44, 0.2],
-  [0.44, 0.4],
-  [0.44, 0.62],
-  [0.44, 0.82],
+  [0.5, 0.2],
+  [0.5, 0.4],
+  [0.5, 0.62],
+  [0.5, 0.82],
 ];
 
 /** Dos capas de nodos compartidos entre las 4 entradas (§11.8). */
 export const LAYER_POINTS: Array<[number, number]> = [
   // capa 1, más cerca de las entradas
-  [0.6, 0.18],
-  [0.6, 0.4],
-  [0.6, 0.62],
-  [0.6, 0.84],
+  [0.642, 0.18],
+  [0.642, 0.4],
+  [0.642, 0.62],
+  [0.642, 0.84],
   // capa 2, más cerca del núcleo
-  [0.73, 0.32],
-  [0.73, 0.52],
-  [0.73, 0.74],
+  [0.758, 0.32],
+  [0.758, 0.52],
+  [0.758, 0.74],
 ];
 export const LAYER1_COUNT = 4;
 
 /** Núcleo único de IA (§11.4/§11.8) — las 4 áreas convergen aquí. */
-export const CORE_POINT: [number, number] = [0.855, 0.52];
-export const CORE_RADIUS = 0.095;
+export const CORE_POINT: [number, number] = [0.869, 0.52];
+export const CORE_RADIUS = 0.09;
 
 /** Salidas etiquetadas en el borde derecho (contenido real pendiente, §8/§11.9). */
 export const OUTPUT_POINTS: Array<[number, number]> = [
-  [0.975, 0.18],
-  [0.975, 0.36],
-  [0.975, 0.52],
-  [0.975, 0.68],
-  [0.975, 0.86],
+  [0.976, 0.18],
+  [0.976, 0.36],
+  [0.976, 0.52],
+  [0.976, 0.68],
+  [0.976, 0.86],
 ];
 
 /**
@@ -81,10 +91,10 @@ export const GOVERNANCE_EDGES: Array<[number, number]> = [
 /** Dónde se posa el caos propio de cada área en el carril "antes" — entre su
  * entrada y la capa de nodos, no en una celda 2x2 aislada (§11.8). */
 const BEFORE_CENTERS: Array<[number, number]> = [
-  [0.52, 0.2],
-  [0.52, 0.4],
-  [0.52, 0.62],
-  [0.52, 0.82],
+  [0.571, 0.2],
+  [0.571, 0.4],
+  [0.571, 0.62],
+  [0.571, 0.82],
 ];
 
 type P = [number, number];
@@ -258,6 +268,14 @@ const BOTTLENECKS = [funnelPath, crossingPath, queuePath, wheelPath];
  * WebGL. Los 4 carriles comparten el mismo CORE_POINT con una fase de longitud
  * distinta, por eso las 4 áreas convergen en un único núcleo.
  */
+// Inclinación fija del núcleo (eje x) para que los paralelos de latitud se
+// lean como elipses en vez de franjas horizontales — ver nota en
+// coreWireframe() más abajo. Compartida por ambas funciones para que la
+// nube de partículas WebGL y las líneas SVG del wireframe queden alineadas.
+const CORE_TILT = 0.4;
+const CORE_TILT_COS = Math.cos(CORE_TILT);
+const CORE_TILT_SIN = Math.sin(CORE_TILT);
+
 function coreSpherePath(lane: number): Float32Array {
   const [cx, cy] = CORE_POINT;
   const R = CORE_RADIUS;
@@ -269,8 +287,12 @@ function coreSpherePath(lane: number): Float32Array {
     const theta = (1 - Math.cos(u * Math.PI * 2)) * (Math.PI / 2); // 0 → π → 0
     const phi = u * Math.PI * 2 * wraps + phase;
     const x3 = Math.sin(theta) * Math.cos(phi);
-    const y3 = Math.cos(theta);
-    const z3 = Math.sin(theta) * Math.sin(phi);
+    const y3raw = Math.cos(theta);
+    const z3raw = Math.sin(theta) * Math.sin(phi);
+    // rotación alrededor del eje x: da profundidad real (oclusión) y hace
+    // que las líneas de latitud dejen de ser perfectamente horizontales.
+    const y3 = y3raw * CORE_TILT_COS - z3raw * CORE_TILT_SIN;
+    const z3 = y3raw * CORE_TILT_SIN + z3raw * CORE_TILT_COS;
     data[i * 4 + 0] = cx + R * x3;
     data[i * 4 + 1] = cy + R * y3 * 0.94;
     data[i * 4 + 2] = 0.5; // barrido continuo, sin atasco
@@ -335,25 +357,40 @@ export function areaCenters(narrow: boolean): P[] {
  * Meridianos y paralelos del núcleo esférico, en coordenadas UNITARIAS (radio
  * 1, centro en el origen) — fijos, no rotan en tiempo real (§11.4). El llamador
  * los escala por `coreRadius(narrow)` y los traslada a `corePoint(narrow)`.
+ *
+ * Cada punto es [x, y, z]: z es la profundidad POST-inclinación (CORE_TILT),
+ * positiva hacia el espectador. Sin esta inclinación los paralelos (theta fijo,
+ * phi barriendo) proyectan a y=cos(theta) CONSTANTE — una línea perfectamente
+ * horizontal, que se lee como una franja plana en vez de una elipse. El tilt
+ * hace que la misma línea varíe en y según phi, leyéndose como una elipse 3D;
+ * z sirve además para que el llamador atenúe/trocee el tramo trasero (oclusión).
  */
-export function coreWireframe(): Array<Array<[number, number]>> {
+export function coreWireframe(): Array<Array<[number, number, number]>> {
   const steps = 40;
-  const lines: Array<Array<[number, number]>> = [];
+  const lines: Array<Array<[number, number, number]>> = [];
+  const project = (theta: number, phi: number): [number, number, number] => {
+    const x3 = Math.sin(theta) * Math.cos(phi);
+    const y3raw = Math.cos(theta);
+    const z3raw = Math.sin(theta) * Math.sin(phi);
+    const y3 = y3raw * CORE_TILT_COS - z3raw * CORE_TILT_SIN;
+    const z3 = y3raw * CORE_TILT_SIN + z3raw * CORE_TILT_COS;
+    return [x3, y3 * 0.94, z3];
+  };
   for (let p = 1; p <= 4; p++) {
     const theta = (p / 5) * Math.PI;
-    const line: Array<[number, number]> = [];
+    const line: Array<[number, number, number]> = [];
     for (let i = 0; i <= steps; i++) {
       const phi = (i / steps) * Math.PI * 2;
-      line.push([Math.sin(theta) * Math.cos(phi), Math.cos(theta) * 0.94]);
+      line.push(project(theta, phi));
     }
     lines.push(line);
   }
   for (let m = 0; m < 6; m++) {
     const phi = (m / 6) * Math.PI * 2;
-    const line: Array<[number, number]> = [];
+    const line: Array<[number, number, number]> = [];
     for (let i = 0; i <= steps; i++) {
       const theta = (i / steps) * Math.PI;
-      line.push([Math.sin(theta) * Math.cos(phi), Math.cos(theta) * 0.94]);
+      line.push(project(theta, phi));
     }
     lines.push(line);
   }

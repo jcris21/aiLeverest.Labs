@@ -178,23 +178,72 @@ function AiChip({ x, y, r, keyId }: { x: number; y: number; r: number; keyId: st
  * (meridianos/paralelos fijos, §11.4) construido enteramente en WebGL2 + SVG,
  * sin Three.js ni un segundo contexto.
  */
+/** Trocea una línea de wireframe [x,y,z] en segmentos contiguos de z>=0 (cara
+ * frontal, visible) y z<0 (cara trasera, oculta) — da la lectura de oclusión
+ * que distingue una esfera real de un disco plano. */
+function splitByDepth(line: Array<[number, number, number]>): { front: Array<[number, number]>[]; back: Array<[number, number]>[] } {
+  const front: Array<[number, number]>[] = [];
+  const back: Array<[number, number]>[] = [];
+  let cur: Array<[number, number]> = [];
+  let curFront = line[0]?.[2] >= 0;
+  for (const [x, y, z] of line) {
+    const isFront = z >= 0;
+    if (isFront !== curFront && cur.length) {
+      (curFront ? front : back).push(cur);
+      cur = [];
+    }
+    curFront = isFront;
+    cur.push([x, y]);
+  }
+  if (cur.length) (curFront ? front : back).push(cur);
+  return { front, back };
+}
+
 function CoreGlyph({ cx, cy, r, active }: { cx: number; cy: number; r: number; active: boolean }) {
   const wire = coreWireframe();
+  const segs = wire.map(splitByDepth);
+  const gradId = "coreShade";
   return (
     <g style={{ opacity: active ? 1 : 0, transition: "opacity .7s ease" }}>
-      <circle cx={cx} cy={cy} r={r * 1.5} fill={LIME} opacity={0.32} filter="url(#aiGlow)" />
-      {wire.map((line, i) => (
-        <path
-          key={i}
-          d={`M ${line.map(([x, y]) => `${cx + x * r} ${cy + y * r}`).join(" L ")}`}
-          fill="none"
-          stroke={FRAME}
-          strokeWidth={0.14}
-          opacity={0.38}
-        />
-      ))}
+      <circle cx={cx} cy={cy} r={r * 1.5} fill={LIME} opacity={0.26} filter="url(#aiGlow)" />
+      <defs>
+        <radialGradient id={gradId} cx="38%" cy="32%" r="75%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.55} />
+          <stop offset="45%" stopColor={LIME} stopOpacity={0.18} />
+          <stop offset="100%" stopColor={PERI_DARK} stopOpacity={0.3} />
+        </radialGradient>
+      </defs>
+      {/* tramos traseros: finos y tenues, debajo del disco de sombreado */}
+      {segs.map((s, i) =>
+        s.back.map((seg, j) => (
+          <path
+            key={`b${i}-${j}`}
+            d={`M ${seg.map(([x, y]) => `${cx + x * r} ${cy + y * r}`).join(" L ")}`}
+            fill="none"
+            stroke={FRAME}
+            strokeWidth={0.1}
+            strokeDasharray="0.6 0.6"
+            opacity={0.16}
+          />
+        ))
+      )}
+      <circle cx={cx} cy={cy} r={r} fill={`url(#${gradId})`} />
+      {/* tramos frontales: por encima del sombreado, dan el detalle de superficie */}
+      {segs.map((s, i) =>
+        s.front.map((seg, j) => (
+          <path
+            key={`f${i}-${j}`}
+            d={`M ${seg.map(([x, y]) => `${cx + x * r} ${cy + y * r}`).join(" L ")}`}
+            fill="none"
+            stroke={FRAME}
+            strokeWidth={0.15}
+            opacity={0.42}
+          />
+        ))
+      )}
       <circle cx={cx} cy={cy} r={r * 0.34} fill="none" stroke={FRAME} strokeWidth={0.2} opacity={0.6} />
       <circle cx={cx} cy={cy} r={r * 0.22} fill="none" stroke={FRAME} strokeWidth={0.2} opacity={0.4} />
+      <circle cx={cx} cy={cy} r={r * 1.015} fill="none" stroke={FRAME} strokeWidth={0.22} opacity={0.5} />
       <text
         x={cx}
         y={cy + r + 3.2}
@@ -684,7 +733,12 @@ export default function HeroSwarm() {
         <div
           style={{
             position: "relative",
-            maxWidth: 620,
+            // Responsive (no fijo): el carril del diagrama (DOMAIN_X0 en layout.ts)
+            // reserva ~50% del viewport, así que esta columna debe mantenerse
+            // dentro de esa fracción en todo el rango de escritorio, en vez de
+            // crecer en píxeles fijos y acabar bajo el diagrama en pantallas
+            // normales (1280–1536px) — ver hero-swarm-v2-spec.md, fix de overlap.
+            maxWidth: "clamp(320px, 42vw, 620px)",
             display: "flex",
             flexDirection: "column",
             gap: 26,
@@ -694,7 +748,8 @@ export default function HeroSwarm() {
             aria-hidden="true"
             style={{
               position: "absolute",
-              inset: "-48px -72px",
+              inset: "-48px -72px -48px -72px",
+              right: "-10%",
               display: narrow ? "none" : "block",
               background:
                 "radial-gradient(60% 60% at 30% 50%, rgba(255,246,230,.94) 0%, rgba(255,246,230,.78) 55%, rgba(255,246,230,0) 100%)",
