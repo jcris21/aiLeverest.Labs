@@ -281,3 +281,119 @@ Resumen ejecutable del diseño completo. `T.*` son las nuevas constantes de timi
   aprobar la versión desktop).
 - Contenido real de cada cuello de botella (textos, métricas) — se define en el mockup
   de cada sección, no en el hero.
+
+## 9. Upgrades premium — ronda 3 (feedback de cris sobre el preview de PR #4)
+
+**Estado: PENDIENTE DE APROBACIÓN. No tocar código hasta que cris confirme esta
+sección.** La §4.1/§5.1 ya se implementaron (PR #4, rama `feat/hero-swarm-v2`,
+preview en Vercel) pero el acabado visual no pasó la revisión de cris:
+
+> "los diagramas de cada area esta horribles, dije diagrama de flujos svg, la fusion
+> final parece un horrible juego de pinpong, porfavor debe ser acabado premium,
+> especificar a detalle los upgrades en el doc."
+
+Dos problemas distintos, cada uno con causa concreta en `HeroSwarm.tsx` (la
+implementación actual de PR #4):
+
+**9.1 Por qué los diagramas de embotellado se ven "horribles"**
+
+`BottleneckGlyph` en `HeroSwarm.tsx` dibuja los 4 patrones de §4 con primitivas SVG
+desnudas: círculos rellenos (`<circle fill={stroke}>`) de un solo color sólido (ink),
+unidos por una única línea recta/polilínea fina (`strokeWidth 0.32`), sin relleno de
+fondo, sin tipografía, sin dirección de flujo marcada y sin ningún tratamiento que lo
+vincule a la identidad visual de la marca (neo-brutalista: borde 2px `#111` + sombra
+dura desplazada, ya usado en los CTA y en el chip "núcleos de IA operando"). El
+resultado es un diagrama de nodos de programador ("dots and lines"), no un diagrama de
+producto con acabado premium.
+
+**Upgrade específico (reemplaza `BottleneckGlyph` por completo):**
+
+1. **Nodos como chips de marca, no círculos planos.** Cada nodo es una cápsula/círculo
+   con el mismo tratamiento que el resto del hero: relleno `#FFF6E6` (papel) para nodos
+   normales, relleno `#CDF13B` (lime) para el nodo de cuello de botella (el que se
+   atasca), borde `2px #111111`, sombra dura desplazada `2px 2px 0 #111111` (más sutil
+   que la del CTA por el tamaño, pero mismo lenguaje). Radio ligeramente mayor que el
+   actual (1.6-2.2 unidades de viewBox en vez de 0.6-1.15) para que se lean como objetos,
+   no como puntos.
+2. **Conectores con dirección y adelgazamiento real, no una polilínea fina uniforme.**
+   Usar `<path>` con curvas (`Q`/`C`, no solo `L`) y un `<marker>` de flecha en el
+   extremo que apunta hacia el cuello de botella; el grosor del trazo se interpola de
+   más grueso (entrada) a más fino (cuello) usando 2-3 segmentos de distinto
+   `strokeWidth` en vez de un solo path de grosor constante — refuerza visualmente "se
+   angosta/se bloquea" en vez de solo sugerirlo con la posición de los nodos.
+3. **Un glifo simple (no emoji) en el nodo de cuello de botella** que varíe por área y
+   dé lectura inmediata del problema de negocio, trazado como path SVG propio (mismo
+   grosor de línea que el resto del diagrama, sin relleno):
+   - Ventas (embudo): un pequeño triángulo invertido dentro del nodo.
+   - Operaciones (cruce): una "X" fina dentro del nodo.
+   - Finanzas (cola): tres líneas horizontales cortas apiladas (ícono de "lista/cola").
+   - Atención (rueda): un arco incompleto (3/4 de círculo) dentro del nodo.
+4. **Etiqueta corta en JetBrains Mono** bajo el nodo de cuello de botella (p. ej.
+   "cuello de botella", en minúsculas, `fontSize` ≈9-10, `letterSpacing` 0.08em, color
+   `MUTED` #6B675F) — texto genérico de diagnóstico, no copy de producto (sigue fuera
+   de alcance el copy real, §8).
+5. **Fondo de tarjeta sutil detrás de cada diagrama**: un rectángulo redondeado muy
+   tenue (`fill: rgba(255,255,255,.35)`, sin borde, `rx` grande) del tamaño del
+   bounding box del diagrama, para que no flote directamente sobre la textura de
+   granos — separa visualmente "diagrama de producto" de "efecto de partículas detrás".
+6. El enjambre WebGL se sigue posando exactamente igual, por encima de este SVG
+   mejorado (sin cambios en `layout.ts` ni en los shaders para esta sección).
+
+**9.2 Por qué la fusión final se ve como "un juego de pinpong"**
+
+`GovernanceLayer` conecta los 4 `AREA_CORES` con **líneas rectas lisas** que, como
+`GOVERNANCE_EDGES` forma el perímetro de un rectángulo 2x2, literalmente dibuja un
+rectángulo periwinkle — y el pulso es un `<circle>` sólido de un solo color viajando
+en línea recta de una esquina a otra. Un rectángulo con una pelota sólida rebotando en
+sus lados *es*, literalmente, una mesa de pinpong. Además cada núcleo (`AREA_CORES`)
+se renderiza en el canvas WebGL como una nube de partículas lime sin ningún elemento
+que lo identifique como "núcleo de IA" más allá del color — se lee como una mancha
+verde, no como un objeto con entidad propia.
+
+**Upgrade específico:**
+
+1. **Líneas de gobernanza curvas, no un rectángulo literal.** Cada arista de
+   `GOVERNANCE_EDGES` se dibuja como una curva cuadrática (`Q`) con el punto de control
+   desplazado perpendicularmente al segmento recto (≈8-12% de la longitud de la
+   arista, alternando el lado — hacia afuera del cuadrado — para que el conjunto se lea
+   como una red orgánica, nunca como un polígono cerrado reconocible).
+2. **El pulso deja estela de luz (comet), no es una bola sólida.** En vez de un único
+   `<circle>` animado con `animateMotion`, renderizar 4-5 círculos superpuestos de
+   radio y opacidad decrecientes detrás de la posición actual del pulso (o un
+   `<linearGradient>` a lo largo de un segmento corto del `path` que se desplaza), para
+   que se vea como una partícula de luz viajando con desvanecimiento, no un objeto
+   sólido rebotando.
+3. **Glow real vía filtro SVG**, no solo color plano: envolver la capa de gobernanza
+   (línea + pulso) en un `<filter>` con `feGaussianBlur` (`stdDeviation` ≈0.6-0.8)
+   duplicado detrás de la versión nítida (técnica glow-por-duplicado: una copia
+   desenfocada y más ancha debajo, la copia nítida encima) — es lo que da sensación de
+   "energía/señal" en vez de "línea vectorial plana".
+4. **Cada núcleo de área necesita una marca de identidad propia**, no solo ser una nube
+   de partículas lime. Añadir, en el mismo overlay SVG (sincronizado con fases `core` y
+   `governance`), un pequeño glifo "núcleo de IA" centrado en cada `AREA_CORES[i]`:
+   un anillo delgado doble (dos círculos concéntricos finos, sin relleno, en
+   `#111111` con opacidad baja) más un glow lime detrás (mismo filtro de (3)) — dando
+   la lectura de "objeto con entidad" en vez de "mancha de color de fondo".
+5. **Pulsos locales (`LocalPulse`) con el mismo tratamiento de glow/estela de (2)/(3)**,
+   no solo opacidad reducida — hoy usan el mismo `<circle>` sólido que el pulso de
+   gobernanza y heredan el mismo problema a menor escala.
+
+**9.3 Alcance de esta ronda**
+
+Solo afecta `HeroSwarm.tsx` (la capa SVG de overlay): `BottleneckGlyph`,
+`LocalPulse`, `GovernanceLayer`. No requiere cambios en `layout.ts`, `shaders.ts` ni
+`engine.ts` — las coordenadas, fases y timing ya aprobados en §4-§6 no cambian, solo el
+tratamiento visual de los elementos que se dibujan sobre ellas.
+
+**9.4 Plan de implementación (bloqueado hasta aprobación de cris)**
+
+1. Reescribir `BottleneckGlyph` con nodos-chip + conectores con flecha/adelgazamiento +
+   glifo de diagnóstico + etiqueta mono + tarjeta de fondo (§9.1).
+2. Añadir filtro SVG de glow reutilizable (`<filter id="aiGlow">`) y aplicarlo a
+   `LocalPulse` y `GovernanceLayer`.
+3. Cambiar `GovernanceLayer` a curvas cuadráticas + pulso con estela (§9.2.1-9.2.2).
+4. Añadir el glifo de "núcleo de IA" (anillo doble + glow) en cada `AREA_CORES[i]`,
+   visible en fases `core` y `governance` (§9.2.4).
+5. Capturas en `/hero-lab` (mismas rutas de prueba `?debug=1&seek=…&hold=1` de §7.8) y
+   enlace al preview de Vercel del PR para que cris lo revise con GPU real antes de
+   pensar en reemplazar el hero de `/`.
