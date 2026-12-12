@@ -397,3 +397,71 @@ tratamiento visual de los elementos que se dibujan sobre ellas.
 5. Capturas en `/hero-lab` (mismas rutas de prueba `?debug=1&seek=…&hold=1` de §7.8) y
    enlace al preview de Vercel del PR para que cris lo revise con GPU real antes de
    pensar en reemplazar el hero de `/`.
+
+## 10. Contraste concreto antes/después (requisito nuevo, pendiente de aprobación)
+
+**Estado: PENDIENTE DE APROBACIÓN**, igual que §9 — no tocar código hasta que cris
+confirme esta sección. Feedback de cris sobre esta misma ronda:
+
+> "referencia s demasiado abstractas, visualiza en concreto la ganancia en velocidad,
+> agilidad y capacidad del previos vs post organizacion con nucleos de ia en sus
+> inciales procesos."
+
+Hoy el hero solo comunica el cambio de estado "antes/después" con geometría y color
+(embotellado detenido vs. núcleo+gobernanza activos) — no hay ningún dato o cifra que
+cuantifique la ganancia. Cris pide que esa ganancia (velocidad, agilidad, capacidad) se
+vea en concreto, por área, en el momento en que cada una pasa de su proceso inicial
+embotellado a operar con su núcleo de IA.
+
+**10.1 Propuesta de diseño**
+
+Un chip de métrica por área (mismo lenguaje visual que los nodos de §9.1: papel/lime,
+borde 2px, sombra dura), anclado cerca de `AREA_CENTERS[i]`, con dos estados:
+
+- **Durante `bottleneck`** (5 s fijos, §6 fila 3): chip en tono apagado/muted (sin
+  relleno lime, borde más tenue) mostrando el valor "antes" de una sola métrica
+  representativa por área — p. ej. un tiempo o volumen típico del proceso embotellado
+  de esa área (Ventas: tiempo de respuesta a un lead; Operaciones: tiempo de
+  resolución de un cruce/bloqueo; Finanzas: tiempo de una conciliación en cola;
+  Atención: tickets atendidos por hora antes de saturarse). Valores ilustrativos,
+  explícitamente marcados como placeholder (ver §10.3).
+- **Al entrar a `core`/`governance`** (§6 filas 4-5): el chip transiciona (color →
+  lime, borde nítido) y el valor cambia a la cifra "después", con una pequeña
+  animación de conteo (`number` interpolado, ≈0.6-0.8s) del valor antes → después, más
+  un indicador de multiplicador (p. ej. "×4" en periwinkle) al lado — la ganancia debe
+  leerse como número concreto, no solo como "ahora se ve más ordenado".
+- Las 3 dimensions que pidió cris (velocidad, agilidad, capacidad) no caben las tres a
+  la vez en un chip pequeño por área sin saturar el hero visualmente: se propone **una
+  métrica primaria distinta por área** (de la lista de arriba, cada una ya implica
+  velocidad o capacidad) y, en el estado final (`governance`), una fila compacta de 3
+  cifras agregadas (velocidad/agilidad/capacidad a nivel organización, no por área) en
+  la zona donde ya viven las métricas actuales del hero (15+, 120k, 4 sem) — evita
+  duplicar estructura y aprovecha un patrón que cris ya aprobó.
+
+**10.2 Qué NO se propone (para no sobrecargar el hero)**
+
+- No se añade una métrica por cada una de las 3 dimensiones × 4 áreas (12 cifras) — es
+  demasiado ruido visual para un hero; se concentra en 1 métrica concreta por área +
+  3 cifras agregadas al final.
+- No se anima un gráfico/chart completo (barras, líneas) — son chips de texto con
+  transición de color y conteo numérico, consistente con el resto del hero (tipografía
+  Fraunces/JetBrains Mono, sin gráficos adicionales).
+
+**10.3 Valores: placeholder explícito, no dato real**
+
+Igual que el resto del hero (§8), los valores numéricos de "antes/después" son
+ilustrativos hasta que cris los confirme o los reemplace por datos reales de un caso.
+Esta sección no define las cifras finales, solo el mecanismo de visualización
+(antes muted + después lime con conteo y multiplicador). Cris puede aportar las cifras
+reales por área, o aprobar valores de ejemplo razonables para el preview.
+
+**10.4 Plan de implementación (bloqueado hasta aprobación, se suma al plan de §9.4)**
+
+1. Chip de métrica por área en `HeroSwarm.tsx`, con los dos estados (muted/bottleneck,
+   lime+conteo/core-governance), posicionado junto a cada `AREA_CENTERS[i]`.
+2. Fila de 3 cifras agregadas (velocidad/agilidad/capacidad) en la zona de métricas del
+   hero, visibles solo en fase `governance` (o siempre, con el valor "después" fijo —
+   a decidir con cris si prefiere que conviva con las 3 métricas actuales o las
+   reemplace momentáneamente durante la demo del hero).
+3. Confirmar con cris las 4 métricas por área + las 3 agregadas (texto y valores) antes
+   de implementar, o aprobar placeholders ilustrativos para el preview.
