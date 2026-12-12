@@ -172,6 +172,34 @@ mismo mecanismo de `closedSpline()` ya existente, geometría distinta por área.
 granos deben verse *detenidos* (velocidad ≈ 0, jitter mínimo) durante los 5 s para que
 se lea como diagrama estático, no como flujo continuo.
 
+**4.1 Aclaración importante: esto NO es todavía un SVG real (gap detectado 2026-12-12)**
+
+El pedido original de cris fue explícito: *"mostrar diagrama flujo en SVG sobre
+embotellado dentro de cada áreas negocio"*. Lo descrito arriba son 4 **geometrías que
+siguen los granos del enjambre** (coordenadas en `layout.ts`, renderizadas por el mismo
+sistema de partículas WebGL) — se *parecen* a un diagrama de flujo, pero no son
+elementos `<svg>` reales (sin nodos, conectores ni etiquetas como estructura propia).
+Es una aproximación visual, no un diagrama SVG literal.
+
+**Propuesta para cumplir el pedido literal:** superponer un `<svg>` real (React, fuera
+del canvas WebGL) durante la fase `bottleneck`, con:
+- **Nodos** (círculos) en los puntos clave de cada patrón de §4 (entrada(s), punto de
+  atasco, salida) — posicionados con las mismas coordenadas normalizadas que usa
+  `layout.ts` para que coincidan exactamente con donde se posan los granos.
+- **Conectores** (`<path>`, líneas con una leve curva) entre esos nodos, trazando la
+  forma del diagrama (embudo / cruce / cola / rueda) — mismo trazo que sigue el
+  enjambre, pero como línea SVG nítida y permanente, no aproximada por partículas.
+- El `<svg>` se desvanece (`opacity` 0→1) al entrar a `bottleneck` y se desvanece de
+  vuelta (1→0) al pasar a `core-formation`, sincronizado con `T.bottleneckHold`.
+- El enjambre (WebGL) se sigue posando sobre esas mismas coordenadas por encima del
+  SVG — el resultado es un diagrama de líneas nítido con el enjambre "atascado" sobre
+  él, que es más fiel al pedido original que solo partículas aproximando una forma.
+- Etiquetas de texto (nombre del cuello de botella) son opcionales y quedan fuera de
+  alcance de este documento (ver §8) — se pueden agregar después con contenido real.
+
+Esto no cambia la tabla de §6 en su timing, solo añade una capa `<svg>` (fuera del
+canvas) sincronizada con la fase `bottleneck`.
+
 ## 5. Núcleo propio por área + capa de gobernanza de IA (decidido)
 
 **Lo que existía antes (v1, merged a `main`):** `CORES` define 3 núcleos compartidos
@@ -229,7 +257,7 @@ Resumen ejecutable del diseño completo. `T.*` son las nuevas constantes de timi
 |---|---|---|---|---|---|---|
 | 1 | `title` | El enjambre emerge y dibuja las letras del titular hero | `T.titleHold` ≈ 1.2s | `titlePoints()` (ya existe) | núcleo+halo (§3.1-§3.2), chevron orientado a velocidad (§3.1) | Sin cambio de lógica, solo de render |
 | 2 | `disperse` | Los granos se dispersan del titular hacia las 4 áreas de negocio | `T.disperse` ≈ 1.0s | interpolación hacia `AREA_CENTERS` (ya existe) | igual que (1) | Sin cambio de lógica |
-| 3 | `bottleneck` (nueva) | Cada área muestra su propio diagrama de cuello de botella; los granos se detienen 5s sobre esa forma | `T.bottleneckHold` = 5.0s (fijo) | 4 geometrías distintas por área (§4) en vez de `tangledPath()` | núcleo+halo, forma con hueco donde aplique (anillo/arco), velocidad ≈ 0 | Reemplaza el actual paso directo de `areas` a `unified` |
+| 3 | `bottleneck` (nueva) | Cada área muestra su propio diagrama de cuello de botella (SVG real con nodos+conectores, §4.1) con el enjambre posado encima, detenido 5s | `T.bottleneckHold` = 5.0s (fijo) | 4 geometrías distintas por área (§4) en vez de `tangledPath()`, + capa `<svg>` sincronizada (§4.1) | núcleo+halo sobre el SVG, forma con hueco donde aplique, velocidad ≈ 0 | Reemplaza el actual paso directo de `areas` a `unified`; el SVG resuelve el pedido original de "diagrama en SVG" |
 | 4 | `core-formation` (nueva) | Dentro de cada área, los granos se reorganizan alrededor de su propio núcleo de IA (anillo/arco hueco); aparecen pulsos de red neuronal locales | ≈ 1.5-2.0s | nuevo `areaCorePath()` por área, hacia `AREA_CORES[i]` (4 núcleos, no 3 compartidos) | núcleo sólido + halo disperso (§3.2), líneas+pulsos locales (§5.1.1) | Los 4 núcleos no se mezclan entre sí en ningún momento |
 | 5 | `governance` (nueva, reemplaza `unified`) | Los 4 núcleos de área quedan fijos con su identidad propia, conectados por una capa de líneas con pulsos de luz viajando entre ellos — estado final / loop suave | estado estable (loop) | `AREA_CORES` fijos; grafo de conexión entre los 4 (ciclo o estrella) | líneas+pulsos de gobernanza (§5.1.2), paleta periwinkle sobre núcleo lime | Reemplaza la fusión en tronco común de v1; no hay mezcla física de granos entre áreas |
 
