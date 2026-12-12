@@ -465,3 +465,203 @@ reales por área, o aprobar valores de ejemplo razonables para el preview.
    reemplace momentáneamente durante la demo del hero).
 3. Confirmar con cris las 4 métricas por área + las 3 agregadas (texto y valores) antes
    de implementar, o aprobar placeholders ilustrativos para el preview.
+
+## 11. Rediseño v3 — secuencia fija + Replay, núcleo IA en 3D (PENDIENTE, sin código)
+
+**Estado: PENDIENTE DE APROBACIÓN. No se ha escrito ningún código de esta sección.**
+Cris adjuntó 3 referencias (`Output.jpg`, `input.jpg`, el glifo "NÚCLEO IA") y pidió
+adaptar este documento y mostrarlo completo **antes** de tocar `HeroSwarm.tsx`/
+`engine.ts`. Esta sección reemplaza, para la versión que se va a construir, el modelo
+de autoplay en loop de §6 — no se borra §1-§10 (quedan como historial de decisiones y
+como base técnica reutilizable), pero el comportamiento de producción pasa a ser el
+descrito aquí.
+
+**11.0 Qué cambia respecto a lo implementado en PR #4**
+
+> Feedback textual de cris:
+>
+> "El inicio empieza con enjambre desde los marcos del monitor, pero no debe empezar
+> así. Al cargar la landing aparece hero y un diagrama [...] con flujo de pulsos
+> dinámicos SVG y low-poly 3D nodes, solo un diagrama representando el caos y cuellos
+> de botella. Habrá un botón de replay; al presionarlo, letras del hero se convierten
+> en enjambre de nodos de IA con efectos de pulsos de red neuronal dentro del cuerpo
+> del enjambre, se posa en el flujo, cuando se retira deja ver solo un diagrama similar
+> al output.jpg. En el centro del nuevo flujo estará núcleo.jpg hecho en Three.js, y
+> mini-núcleos de chips IA junto a otros nodos del flujo. Los flujos están vivos
+> dinámicamente enviando pulsos de datos que fluyen desde inputs hasta outputs."
+
+Tres cambios de fondo, no solo de estilo:
+
+1. **El enjambre WebGL deja de reproducirse automáticamente al cargar.** Hoy
+   (`engine.ts`) arranca solo y recorre `title → bottleneck → core → governance` en
+   loop. En v3, al cargar la página se ve el hero + el diagrama "antes" **estático pero
+   vivo** (pulsos SVG recorriendo sus líneas) — sin partículas WebGL todavía. El
+   enjambre solo aparece cuando el usuario pulsa **Replay**.
+2. **Un único diagrama consolidado, no 4 diagramas en 4 cuadrantes.** Tanto
+   `input.jpg` como `Output.jpg` muestran una sola tubería: varios inputs a la
+   izquierda (icono por tipo, ej. apretón de manos/carrito para ventas, altavoz/redes
+   para marketing, auriculares/chat para atención, engranajes/cajas para operaciones)
+   convergiendo en capas de nodos, un cuello de botella/núcleo central, y varias
+   salidas etiquetadas a la derecha. Esto es distinto del layout actual (4 áreas en
+   grilla 2x2, cada una con su propio diagrama y su propio núcleo) — ver §11.8, es la
+   decisión abierta más importante de esta sección.
+3. **El núcleo de IA central se vuelve un objeto 3D real (Three.js)**, no el glifo SVG
+   plano de anillo+glow de §9.2.4.
+
+**11.1 Nueva secuencia de interacción**
+
+| Paso | Qué ve el usuario | Mecanismo |
+|---|---|---|
+| 1. Carga | Hero (titular + copy + CTA) y, superpuesto/debajo, **un** diagrama de flujo SVG estilo `input.jpg`: inputs → nodos low-poly → cuello de botella rojo con ícono de advertencia → salida rota/dispersa. Los pulsos ya viajan por las líneas (lentos, erráticos, con "atascos" visibles donde se acumulan). | SVG puro (sin WebGL todavía) — reutiliza `Comet`/`<filter aiGlow>` de §9 pero con paleta de alerta (rojo/ámbar) en vez de lime/periwinkle, y nodos low-poly (§11.2). |
+| 2. Usuario pulsa **Replay** | Las letras del titular (`titlePoints()`, ya existe) se desintegran en el enjambre de partículas — mismo tratamiento núcleo+halo/chevron de §3, con pulsos de red neuronal **dentro del cuerpo del enjambre** (no solo en los núcleos finales: líneas tenues entre partículas vecinas mientras vuela, igual que §5.1.1 pero aplicado al enjambre completo en tránsito, no solo posado). | Dispara `engine.replay()` (ya existe el botón "repetir", se renombra/reutiliza como "Replay" y pasa a ser el único disparador — ya no hay autoplay en `useEffect`). |
+| 3. El enjambre se posa | El enjambre WebGL vuela desde el titular y se posa exactamente sobre la silueta del diagrama (incluyendo el cuello de botella), igual que hoy en la fase `bottleneck`/`core`, con el mismo tratamiento de partículas. | Reutiliza `layout.ts` (coordenadas del diagrama en vez de `AREA_CENTERS` de 4 cuadrantes — ver §11.8). |
+| 4. El enjambre se retira | Las partículas se desvanecen/levantan (fade-out, no simplemente `opacity: 0` brusco — debe leerse como "se eleva y se retira", p. ej. velocidad hacia arriba + decay rápido) y queda visible el diagrama en su estado "después": nodos AI limpios, flechas verdes, check ✓, badge "10x", núcleo central en 3D animado, salidas etiquetadas. | Transición de fase nueva (`lift-off` o similar) antes de `governance`; el diagrama SVG "después" (§11.3) hace crossfade con el "antes" (§11.2) exactamente cuando el enjambre termina de retirarse. |
+| 5. Estado final | Diagrama "después" en loop estable: pulsos de datos viajando continuamente de cada input a cada output a través del núcleo 3D, mini-chips de IA a lo largo del flujo con su propio parpadeo. Sin enjambre WebGL visible (ya se retiró). Esperando un nuevo Replay. | SVG + Three.js (núcleo), ambos en loop; cero costo de GPGPU mientras no hay enjambre activo — ventaja de rendimiento real sobre el autoplay en loop actual. |
+
+**11.2 Diagrama "antes" (carga) — inspirado en `input.jpg`**
+
+- 3-4 íconos de input a la izquierda (mantener identidad de las 4 áreas de negocio vía
+  el ícono: apretón de manos+carrito para Ventas, engranajes+cajas para Operaciones,
+  ticket/reloj para Finanzas, auriculares+chat para Atención — un input por área,
+  consolidados en un solo diagrama en vez de 4 diagramas separados).
+- 2-3 columnas de nodos **low-poly** (polígono de pocas caras, no círculo liso — se
+  puede lograr en SVG con un `<polygon>` de 5-6 vértices + 2-3 triángulos internos con
+  opacidad distinta para simular facetas/sombra, sin necesidad de WebGL para esta
+  parte) conectados por líneas que se cruzan (lectura de "caos"), con pulsos viajando
+  erráticamente (velocidad variable, alguno retrocede/duda).
+- Un cúmulo denso de puntos rojos en el punto de cuello de botella (igual técnica que
+  el `Comet`/densidad núcleo+halo de §3.2/§9, pero en rojo/ámbar) con un ícono de
+  advertencia (▲!) — exactamente la lectura de `input.jpg`.
+- Después del cuello de botella, las líneas de salida se ven rotas/dispersas (algunas
+  terminan en punta suelta, no llegan limpiamente a una salida etiquetada) — comunica
+  "el flujo se pierde", a diferencia del estado "después" donde todo llega a un output
+  claro.
+
+**11.3 Diagrama "después" (post-Replay) — inspirado en `Output.jpg`**
+
+- Mismos inputs, misma posición — el usuario debe poder mapear visualmente "este
+  input ahora sí llega a buen puerto".
+- Nodos ahora son chips "AI" (cuadrado redondeado con icono de chip, azul/periwinkle,
+  como en `Output.jpg`) en vez de los polígonos low-poly caóticos — mini-núcleos de IA
+  distribuidos a lo largo del flujo (§11.5), no solo el núcleo central.
+- El cuello de botella se reemplaza por el **núcleo IA central en 3D** (§11.4),
+  con un ✓ y badge "10x" cerca (mismo lenguaje ya aprobado en §9.1: chip de marca,
+  borde + sombra dura, no el verde/check genérico de la referencia tal cual — adaptar
+  paleta a lime/periwinkle de marca mantiendo la composición de `Output.jpg`).
+- Flechas de salida limpias y divergentes hacia 4-6 hexágonos etiquetados ("OUT 1"…
+  en la referencia — aquí se reemplaza por etiquetas reales del dominio: ej.
+  "Respuesta en minutos", "Ticket resuelto", según el área — contenido real pendiente,
+  mismo criterio de placeholder que el resto del hero).
+- Pulsos de datos viajando continuamente de cada input, a través del núcleo, hasta
+  cada output — loop estable, igual mecanismo `Comet` ya construido en §9.2.2 pero
+  aplicado a esta topología de pipeline en vez del grafo de gobernanza 2x2.
+
+**11.4 Núcleo IA central — decisión técnica pendiente**
+
+La referencia (`image.png`) es una esfera/globo de wireframe con partículas en la
+superficie, pulso central, y líneas que irradian a 4 procesos etiquetados
+("Análisis de Intención", "Enrutador de Tareas (IA)", "Clasificación Semántica",
+"Generación de Contenido"). Cris pide que esto se construya en **Three.js**.
+
+Esto introduce una decisión de arquitectura real, no solo de estilo — dos caminos:
+
+- **Opción A — Three.js real (lo que pide cris literalmente).** Un segundo contexto
+  WebGL (vía `<canvas>` de Three.js) superpuesto sobre el canvas del enjambre, solo
+  para el núcleo central (geometría de esfera wireframe + partículas en la
+  superficie + post-procesado simple de glow). Requiere: añadir `three` como
+  dependencia nueva al proyecto (hoy el `package.json` no tiene ninguna librería de
+  render 3D); un segundo contexto WebGL activo a la vez que el canvas GPGPU del
+  enjambre (los navegadores limitan contextos WebGL simultáneos, típicamente 8-16 —
+  viable con uno adicional, pero es presupuesto de GPU/contexto que antes no existía);
+  más peso de bundle.
+- **Opción B — Equivalente en GLSL, dentro del mismo canvas/contexto ya existente.**
+  Una esfera de partículas/wireframe renderizada con el mismo motor WebGL2 ya
+  construido (un pase de shader adicional: puntos distribuidos en una esfera con
+  ruido de superficie + rotación lenta + pulso central), visualmente muy cercana a la
+  referencia, sin dependencia nueva, sin segundo contexto WebGL, reutilizando
+  `progPoints`/`progComp` ya existentes.
+
+**Recomendación: Opción B** — mismo resultado visual, sin el costo de una librería y
+un contexto WebGL adicionales, y consistente con que todo lo demás del hero ya es
+WebGL2 nativo. Pero cris pidió Three.js explícitamente, así que esto queda como
+**pregunta directa, no una decisión tomada por mi cuenta**: ¿Three.js real (Opción A)
+o el equivalente en el mismo motor WebGL2 (Opción B, misma lectura visual, menos
+riesgo técnico)?
+
+**11.5 Mini-núcleos de chips IA a lo largo del flujo**
+
+Nodos intermedios del diagrama "después" (§11.3) se renderizan como chips pequeños
+con el ícono "AI" (mismo lenguaje de marca que el núcleo central pero a escala menor,
+sin wireframe 3D — un chip 2D simple, SVG), con un parpadeo sutil sincronizado al
+paso de cada pulso de datos que lo atraviesa — comunica "aquí también hay IA
+trabajando", no solo en el núcleo central.
+
+**11.6 Pulsos de datos input→output continuos**
+
+A diferencia de los pulsos de gobernanza de §9.2 (que viajan entre 4 núcleos fijos en
+un grafo), aquí los pulsos siguen la topología de pipeline real: nacen en cada input,
+atraviesan las capas de nodos/chips, pasan por el núcleo central, y terminan en un
+output — dirección única, no ida-y-vuelta. Mismo mecanismo técnico (`Comet` con
+`animateMotion` y `begin` escalonado), aplicado a un `path` más largo por input.
+
+**11.7 Verificación contra el prompt técnico general (el que cris pegó completo)**
+
+Cris pidió explícitamente verificar que esto "refuerza" el prompt técnico genérico
+para artefactos de enjambre/red neuronal. Punto por punto, contra `engine.ts` actual:
+
+| Requisito del prompt genérico | Estado en este proyecto |
+|---|---|
+| Contexto WebGL2 `alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'high-performance'` | ✅ Ya exacto en `createHeroSwarm()`. |
+| Detección de capacidades + degradado a HTML/CSS si falta WebGL2/float buffers | ✅ Ya existe (`extFloat`/`extHalf`, retorna `null` si falta todo, el componente no renderiza el canvas). Falta: hoy sin WebGL2 el hero se queda sin diagrama en absoluto — con v3, el diagrama "antes" es SVG puro, así que el fallback mejora solo: sin WebGL2 se ve el diagrama "antes" estático y el botón Replay queda deshabilitado o no hace nada visible, nunca "pantalla rota". |
+| `prefers-reduced-motion` + `ResizeObserver` con `devicePixelContentBoxSize` | ✅ Ambos ya implementados. |
+| GPGPU ping-pong, texturas flotantes RGBA16F | ✅ Implementado, con una mejora sobre el brief: RGBA32F cuando el driver lo soporta, RGBA16F como fallback (no al revés). |
+| FS_SIM (física, trayectoria paramétrica, resorte-amortiguador, fuerzas de puntero, clamp de velocidad) | ✅ Ya implementado (`layout.ts` + `FS_SIM` en `shaders.ts`). |
+| FS_DIFF / FS_RECT (detectar cambios de contenido vivo, animar reordenamientos tipo tabla/tarjetas) | **No aplica a este hero** — no hay tablas ni tarjetas que reordenar; el equivalente conceptual es el sistema de `layout.ts` (LUTs de camino por fase), que ya cumple la función de "mover partículas de una configuración a otra" sin necesidad de un detector de diff genérico. |
+| VS_GRAIN/FS_GRAIN (punto con estela, blending aditivo sobre HDR) | ✅ Es `VS_POINTS`/`FS_POINTS` (chevron núcleo/halo, §3/§9). |
+| FS_SKY (fondo procesual día/noche) | **No aplica** — el fondo de marca es sólido (`#FFF6E6`), no un cielo procedural; esto es una decisión de marca ya tomada, no un hueco. |
+| FS_COMP (composición final + dithering) | ✅ Ya implementado. |
+| Contenido vivo capturado como textura, con la advertencia de portabilidad (`texElementSubImage2D` no es estándar) | ✅ Ya se evitó desde la primera versión: `titlePoints()` usa un `<canvas 2d>` oculto + `fillText`/`getImageData`, exactamente la alternativa portable que pide el brief — no se usó nunca la API experimental. |
+| Rendimiento adaptativo (mediana de ~45 frames, niveles de detalle) | ✅ Implementado como media móvil exponencial (`frameEma`) en vez de mediana de 45 frames — funcionalmente equivalente, reacciona más rápido; se puede cambiar a mediana estricta si cris lo prefiere, pero no hay problema real que resolver. |
+| Interacción (puntero atrae/repele, botones disparan transición de modo, escritura lanza partículas) | ✅ Puntero + clic (ripples) ya existen. **Nuevo en v3**: el botón Replay pasa a ser el disparador de modo (hoy ya existe un botón "repetir" — se convierte en el único disparador, ver §11.1). |
+| Objeto de debug `window.__app` | **Falta** — hoy el diagnóstico vive en `?debug=1` + un `<pre>` en pantalla, pero no hay un objeto expuesto en `window`. Se puede añadir trivialmente: `window.__heroSwarm = engine` en el mismo lugar donde se guarda `engineRef.current`, exponiendo `replay()`/`diag()` ya existentes sin trabajo adicional. |
+| Entregable: un único archivo HTML autocontenido | **Excepción ya aceptada desde el inicio del proyecto** — esto es una integración Next.js/React real para producción, no un artifact aislado; la arquitectura (shaders, GPGPU, fases) es la misma que pide el brief, solo repartida en componentes en vez de un solo archivo. Ya se asumió así desde el primer hero-swarm (`docs/hero-ideas.md`) y cris lo aprobó entonces. |
+
+**Conclusión de la verificación: el proyecto ya cumple o supera casi todo el prompt
+técnico genérico.** Los huecos reales son dos, ambos triviales de cerrar: el objeto
+`window.__app`-equivalente (pendiente) y que el botón Replay sea el único disparador
+de la secuencia en vez de autoplay (es exactamente el cambio que pide v3, §11.1).
+
+**11.8 Decisión abierta más importante: ¿un diagrama consolidado o 4 diagramas de
+área?**
+
+`input.jpg`/`Output.jpg` muestran una sola tubería con varios inputs — no 4 diagramas
+independientes en una grilla 2x2 como el layout actual (`AREA_CENTERS`). Esto choca
+con la decisión que cris tomó en la ronda anterior (§5): "cada área tiene su propio
+núcleo, sin fusionarse en una sola masa". Dos lecturas posibles, cris debe elegir una
+antes de que se toque código:
+
+- **Opción A (recomendada, más fiel a las referencias):** un único diagrama
+  consolidado — 4 inputs (uno por área, mismo ícono que ya se usa) convergiendo en
+  capas de nodos compartidas, **un** cuello de botella/núcleo central en 3D, saliendo a
+  varios outputs. Esto simplifica mucho el código (un solo `layout.ts` path en vez de
+  4 + gobernanza) pero es, literalmente, la fusión en una sola masa que cris rechazó
+  en la ronda anterior — hay que confirmarlo explícitamente porque es un cambio de
+  postura, no un detalle de implementación.
+- **Opción B (conserva la decisión anterior):** mantener 4 núcleos de área
+  independientes (sin fusionarse), pero dibujados **dentro de un único lienzo/diagrama
+  compuesto** en vez de 4 cuadrantes separados — más parecido a `Output.jpg` repetido
+  4 veces en miniatura dentro de una sola composición, conectados por la capa de
+  gobernanza ya construida (§9.2). Mantiene la identidad de área pero es visualmente
+  más complejo que las referencias que cris mandó.
+
+**11.9 Plan de implementación (bloqueado hasta que cris responda §11.4 y §11.8)**
+
+1. Confirmar con cris: Three.js real vs. equivalente GLSL (§11.4) y diagrama único vs.
+   4 núcleos en un lienzo compuesto (§11.8).
+2. Diagrama "antes" (SVG, low-poly, paleta de alerta) — no depende de 1.
+3. Quitar el autoplay de `engine.ts`/`useEffect`; el botón Replay pasa a ser el único
+   disparador de la secuencia título→enjambre→posado→retiro.
+4. Diagrama "después" (chips AI + núcleo central + mini-núcleos + pulsos input→output).
+5. Núcleo central, según lo que confirme cris en el punto 1.
+6. `window.__heroSwarm` expuesto para depuración, cerrando el único hueco real de §11.7.
+7. Capturas en `/hero-lab` + preview de Vercel, como en las rondas anteriores.
