@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generado por scripts/dc2tsx.mjs a partir de docs/mockup: no se edita a mano.
+    "src/dc/*.tsx",
   ]),
 ]);
 
