@@ -466,9 +466,10 @@ reales por área, o aprobar valores de ejemplo razonables para el preview.
 3. Confirmar con cris las 4 métricas por área + las 3 agregadas (texto y valores) antes
    de implementar, o aprobar placeholders ilustrativos para el preview.
 
-## 11. Rediseño v3 — secuencia fija + Replay, núcleo IA en 3D (PENDIENTE, sin código)
+## 11. Rediseño v3 — secuencia fija + Replay, núcleo IA en 3D (DECIDIDO, sin código)
 
-**Estado: PENDIENTE DE APROBACIÓN. No se ha escrito ningún código de esta sección.**
+**Estado: decisiones de arquitectura tomadas (§11.4, §11.8) — documento completo,
+pendiente solo de la aprobación final de cris para empezar a escribir código.**
 Cris adjuntó 3 referencias (`Output.jpg`, `input.jpg`, el glifo "NÚCLEO IA") y pidió
 adaptar este documento y mostrarlo completo **antes** de tocar `HeroSwarm.tsx`/
 `engine.ts`. Esta sección reemplaza, para la versión que se va a construir, el modelo
@@ -556,37 +557,33 @@ Tres cambios de fondo, no solo de estilo:
   cada output — loop estable, igual mecanismo `Comet` ya construido en §9.2.2 pero
   aplicado a esta topología de pipeline en vez del grafo de gobernanza 2x2.
 
-**11.4 Núcleo IA central — decisión técnica pendiente**
+**11.4 Núcleo IA central — DECIDIDO: WebGL2 (motor existente, sin Three.js)**
 
-La referencia (`image.png`) es una esfera/globo de wireframe con partículas en la
-superficie, pulso central, y líneas que irradian a 4 procesos etiquetados
-("Análisis de Intención", "Enrutador de Tareas (IA)", "Clasificación Semántica",
-"Generación de Contenido"). Cris pide que esto se construya en **Three.js**.
+Cris confirmó: "núcleo 3D, use webgl2" — Opción B. Sin dependencia nueva, sin segundo
+contexto WebGL; el núcleo se construye con el mismo motor GPGPU ya existente.
 
-Esto introduce una decisión de arquitectura real, no solo de estilo — dos caminos:
+Diseño técnico concreto:
 
-- **Opción A — Three.js real (lo que pide cris literalmente).** Un segundo contexto
-  WebGL (vía `<canvas>` de Three.js) superpuesto sobre el canvas del enjambre, solo
-  para el núcleo central (geometría de esfera wireframe + partículas en la
-  superficie + post-procesado simple de glow). Requiere: añadir `three` como
-  dependencia nueva al proyecto (hoy el `package.json` no tiene ninguna librería de
-  render 3D); un segundo contexto WebGL activo a la vez que el canvas GPGPU del
-  enjambre (los navegadores limitan contextos WebGL simultáneos, típicamente 8-16 —
-  viable con uno adicional, pero es presupuesto de GPU/contexto que antes no existía);
-  más peso de bundle.
-- **Opción B — Equivalente en GLSL, dentro del mismo canvas/contexto ya existente.**
-  Una esfera de partículas/wireframe renderizada con el mismo motor WebGL2 ya
-  construido (un pase de shader adicional: puntos distribuidos en una esfera con
-  ruido de superficie + rotación lenta + pulso central), visualmente muy cercana a la
-  referencia, sin dependencia nueva, sin segundo contexto WebGL, reutilizando
-  `progPoints`/`progComp` ya existentes.
-
-**Recomendación: Opción B** — mismo resultado visual, sin el costo de una librería y
-un contexto WebGL adicionales, y consistente con que todo lo demás del hero ya es
-WebGL2 nativo. Pero cris pidió Three.js explícitamente, así que esto queda como
-**pregunta directa, no una decisión tomada por mi cuenta**: ¿Three.js real (Opción A)
-o el equivalente en el mismo motor WebGL2 (Opción B, misma lectura visual, menos
-riesgo técnico)?
+- Un subconjunto fijo de partículas de la misma población GPGPU (ej. 6-8% del total,
+  elegido por hash estable como ya hace `vCore`/`vCore` en `shaders.ts`) se asigna a
+  una **nueva trayectoria "esfera"**: en vez de seguir un path 2D de `layout.ts`, su
+  posición objetivo se calcula en `FS_SIM` sobre la superficie de una esfera 3D
+  proyectada a 2D (parametrización esférica `(θ, φ)` por partícula + rotación lenta
+  en el tiempo `uTime`, proyección simple con perspectiva débil — no requiere un
+  pipeline 3D completo, solo la proyección en el vertex/fragment shader existente).
+  El resultado visual es el mismo "wireframe con partículas en la superficie y
+  rotación" de `image.png`, con el método ya usado para todo lo demás.
+- Líneas de conexión entre puntos de la esfera (el "wireframe"): igual técnica que
+  `GovernanceLayer`/`Comet` (SVG overlay, no el canvas WebGL) — un patrón de
+  meridianos/paralelos fijo (8-10 líneas) dibujado en el overlay SVG, en las
+  coordenadas 2D ya proyectadas de la esfera, con el filtro `aiGlow` ya construido.
+- Pulso central: reutiliza el glifo de identidad de núcleo ya construido en §9.2.4
+  (anillo doble + `feGaussianBlur`), a mayor escala.
+- Líneas que irradian a los 4 procesos etiquetados (como en `image.png`): no aplican
+  tal cual, porque en v3 no hay 4 núcleos de área — en su lugar irradian hacia los
+  chips de IA intermedios del único diagrama (§11.5), mismo mecanismo.
+- Nada de esto necesita `three`, un segundo `<canvas>` ni un nuevo contexto WebGL —
+  es una extensión del mismo `FS_SIM`/`VS_POINTS`/overlay SVG que ya existen.
 
 **11.5 Mini-núcleos de chips IA a lo largo del flujo**
 
@@ -631,37 +628,60 @@ técnico genérico.** Los huecos reales son dos, ambos triviales de cerrar: el o
 `window.__app`-equivalente (pendiente) y que el botón Replay sea el único disparador
 de la secuencia en vez de autoplay (es exactamente el cambio que pide v3, §11.1).
 
-**11.8 Decisión abierta más importante: ¿un diagrama consolidado o 4 diagramas de
-área?**
+**11.8 Un diagrama consolidado o 4 diagramas de área — DECIDIDO: un solo diagrama**
 
-`input.jpg`/`Output.jpg` muestran una sola tubería con varios inputs — no 4 diagramas
-independientes en una grilla 2x2 como el layout actual (`AREA_CENTERS`). Esto choca
-con la decisión que cris tomó en la ronda anterior (§5): "cada área tiene su propio
-núcleo, sin fusionarse en una sola masa". Dos lecturas posibles, cris debe elegir una
-antes de que se toque código:
+Cris confirmó: "solo un diagrama esta vez" — Opción A. Esto reemplaza formalmente la
+decisión de §5 ("cada área tiene su propio núcleo, sin fusionarse"): a partir de v3,
+las 4 áreas convergen en **un único núcleo central**, más fiel a `input.jpg`/
+`Output.jpg`. Diseño técnico concreto:
 
-- **Opción A (recomendada, más fiel a las referencias):** un único diagrama
-  consolidado — 4 inputs (uno por área, mismo ícono que ya se usa) convergiendo en
-  capas de nodos compartidas, **un** cuello de botella/núcleo central en 3D, saliendo a
-  varios outputs. Esto simplifica mucho el código (un solo `layout.ts` path en vez de
-  4 + gobernanza) pero es, literalmente, la fusión en una sola masa que cris rechazó
-  en la ronda anterior — hay que confirmarlo explícitamente porque es un cambio de
-  postura, no un detalle de implementación.
-- **Opción B (conserva la decisión anterior):** mantener 4 núcleos de área
-  independientes (sin fusionarse), pero dibujados **dentro de un único lienzo/diagrama
-  compuesto** en vez de 4 cuadrantes separados — más parecido a `Output.jpg` repetido
-  4 veces en miniatura dentro de una sola composición, conectados por la capa de
-  gobernanza ya construida (§9.2). Mantiene la identidad de área pero es visualmente
-  más complejo que las referencias que cris mandó.
+- `layout.ts`: se retira el modelo `AREA_CENTERS` (2x2) + `AREA_CORES` (4) +
+  `GOVERNANCE_EDGES` como arquitectura de producción (quedan en el código como
+  referencia histórica/posible toggle, pero no se usan en el render de v3). Se añade
+  un único conjunto de coordenadas:
+  - `INPUT_POINTS` (4, uno por área — mismos íconos/identidad que ya existen en
+    `AREAS`) en el borde izquierdo del diagrama.
+  - `LAYER_POINTS` (2 capas de 3-4 nodos cada una, estilo `input.jpg`/`Output.jpg`)
+    en el centro-izquierda, con conexiones que se cruzan entre inputs y capas (lectura
+    de "red", no de 4 carriles paralelos).
+  - `CORE_POINT` (1, centro del diagrama) — el núcleo en 3D de §11.4.
+  - `OUTPUT_POINTS` (4-6) en el borde derecho, cada uno con una etiqueta de dominio
+    (placeholder hasta que cris dé contenido real, mismo criterio que el resto del
+    hero).
+- El enjambre WebGL (fase "posado", paso 3 de §11.1) se posa sobre esta única
+  topología en vez de 4 geometrías de embotellado por área — un solo
+  `buildPaths("bottleneck"|"core", …)` equivalente, con las 4 identidades de área
+  preservadas únicamente en los íconos de `INPUT_POINTS`, no en núcleos separados.
+- Los 4 patrones de embotellado por área de §4 (embudo/cruce/cola/rueda) se
+  **reutilizan como el patrón de cruce de líneas entre `INPUT_POINTS` y `LAYER_POINTS`**
+  en el diagrama "antes" (§11.2) — no se pierden, se consolidan en una sola
+  composición en vez de 4 separadas.
 
-**11.9 Plan de implementación (bloqueado hasta que cris responda §11.4 y §11.8)**
+**11.9 Documento consolidado — listo para implementar**
 
-1. Confirmar con cris: Three.js real vs. equivalente GLSL (§11.4) y diagrama único vs.
-   4 núcleos en un lienzo compuesto (§11.8).
-2. Diagrama "antes" (SVG, low-poly, paleta de alerta) — no depende de 1.
-3. Quitar el autoplay de `engine.ts`/`useEffect`; el botón Replay pasa a ser el único
-   disparador de la secuencia título→enjambre→posado→retiro.
-4. Diagrama "después" (chips AI + núcleo central + mini-núcleos + pulsos input→output).
-5. Núcleo central, según lo que confirme cris en el punto 1.
-6. `window.__heroSwarm` expuesto para depuración, cerrando el único hueco real de §11.7.
-7. Capturas en `/hero-lab` + preview de Vercel, como en las rondas anteriores.
+Con las dos decisiones de cris (§11.4: WebGL2 sin Three.js; §11.8: un solo diagrama),
+este documento queda completo. Plan de implementación:
+
+1. `layout.ts`: nuevo conjunto de coordenadas consolidadas (`INPUT_POINTS`,
+   `LAYER_POINTS`, `CORE_POINT`, `OUTPUT_POINTS`) + geometría de cruce "antes" y
+   limpia "después" (§11.8), reemplazando `AREA_CENTERS`/`AREA_CORES`/
+   `GOVERNANCE_EDGES` como arquitectura activa de render.
+2. `HeroSwarm.tsx`: diagrama "antes" en SVG puro (nodos low-poly, paleta de alerta,
+   cuello de botella rojo con ícono de advertencia, líneas rotas en la salida) visible
+   desde la carga, sin esperar al enjambre WebGL (§11.2).
+3. `engine.ts`: quitar el autoplay del `useEffect` de `HeroSwarm.tsx` — el motor se
+   crea pero no arranca su secuencia de fases hasta que el usuario pulse **Replay**
+   (§11.1 paso 2). Nueva fase de retiro/"lift-off" antes de revelar el diagrama
+   "después".
+4. `shaders.ts`/`engine.ts`: subconjunto de partículas con trayectoria "esfera" 3D
+   proyectada para el núcleo central (§11.4), reutilizando `FS_SIM`/`VS_POINTS`.
+5. `HeroSwarm.tsx`: diagrama "después" (chips AI, núcleo central con wireframe SVG +
+   glow, mini-núcleos a lo largo del flujo, pulsos input→output continuos) con
+   crossfade exacto al momento en que el enjambre termina de retirarse (§11.3,
+   §11.5, §11.6).
+6. `window.__heroSwarm = engine` para depuración (§11.7, único hueco real pendiente).
+7. Capturas en `/hero-lab` con el nuevo flujo completo (carga → antes → Replay →
+   enjambre → después) + preview de Vercel, mismo criterio que las rondas anteriores.
+8. Pendiente aparte (no bloquea el código): contenido real de las etiquetas de
+   `OUTPUT_POINTS` y de las métricas — cris las da cuando las tenga, se usan
+   placeholders explícitos mientras tanto (mismo criterio ya establecido en §8/§10.3).
