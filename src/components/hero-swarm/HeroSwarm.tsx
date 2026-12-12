@@ -11,6 +11,13 @@ const LIME = "#CDF13B";
 const FRAME = "#111111";
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
+// Las mismas cifras del hero actual, que cris quiere conservar.
+const METRICS = [
+  { value: "15+", label: "agentes en producción" },
+  { value: "120k", label: "decisiones gestionadas al mes" },
+  { value: "4 sem", label: "mediana, diagnóstico → producción" },
+];
+
 const CAPTION: Record<Phase, string> = {
   title: "el enjambre se posa sobre la organización",
   areas: "01 · cuatro áreas, cuatro flujos embotellados",
@@ -301,6 +308,57 @@ export default function HeroSwarm() {
             >
               ver cómo trabajamos
             </Link>
+          </div>
+
+          <div
+            style={{
+              position: "relative",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "24px 0",
+              marginTop: 4,
+              opacity: titleVisible ? 1 : 0,
+              transition: "opacity .9s ease .2s",
+            }}
+          >
+            {METRICS.map((m) => (
+              <div
+                key={m.value}
+                style={{
+                  padding: "0 32px 0 20px",
+                  borderLeft: "1px solid #D9D2C3",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: "'Fraunces', Georgia, serif",
+                    fontWeight: 600,
+                    fontSize: 44,
+                    lineHeight: 1,
+                    letterSpacing: "-0.03em",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {m.value}
+                </div>
+                <div
+                  style={{
+                    fontFamily: MONO,
+                    fontSize: 11,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    color: MUTED,
+                    maxWidth: 150,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {m.label}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
