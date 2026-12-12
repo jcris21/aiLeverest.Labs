@@ -468,14 +468,15 @@ reales por área, o aprobar valores de ejemplo razonables para el preview.
 
 ## 11. Rediseño v3 — secuencia fija + Replay, núcleo IA en 3D (DECIDIDO, sin código)
 
-**Estado: decisiones de arquitectura tomadas (§11.4, §11.8) — documento completo,
-pendiente solo de la aprobación final de cris para empezar a escribir código.**
-Cris adjuntó 3 referencias (`Output.jpg`, `input.jpg`, el glifo "NÚCLEO IA") y pidió
-adaptar este documento y mostrarlo completo **antes** de tocar `HeroSwarm.tsx`/
-`engine.ts`. Esta sección reemplaza, para la versión que se va a construir, el modelo
-de autoplay en loop de §6 — no se borra §1-§10 (quedan como historial de decisiones y
-como base técnica reutilizable), pero el comportamiento de producción pasa a ser el
-descrito aquí.
+**Estado: decisiones de arquitectura tomadas (§11.4, §11.8, §11.0.1) — documento
+completo, pendiente solo de la aprobación final de cris para empezar a escribir
+código.** Cris adjuntó 3 referencias (`Output.jpg`, `input.jpg`, el glifo "NÚCLEO IA")
+y pidió adaptar este documento y mostrarlo completo **antes** de tocar
+`HeroSwarm.tsx`/`engine.ts`. Esta sección reemplaza, para la versión que se va a
+construir, el modelo de autoplay-en-loop-infinito de §6 por un autoplay que corre
+**una vez** y luego habilita Replay (ver §11.0.1) — no se borra §1-§10 (quedan como
+historial de decisiones y como base técnica reutilizable), pero el comportamiento de
+producción pasa a ser el descrito aquí.
 
 **11.0 Qué cambia respecto a lo implementado en PR #4**
 
@@ -493,11 +494,13 @@ descrito aquí.
 
 Tres cambios de fondo, no solo de estilo:
 
-1. **El enjambre WebGL deja de reproducirse automáticamente al cargar.** Hoy
-   (`engine.ts`) arranca solo y recorre `title → bottleneck → core → governance` en
-   loop. En v3, al cargar la página se ve el hero + el diagrama "antes" **estático pero
-   vivo** (pulsos SVG recorriendo sus líneas) — sin partículas WebGL todavía. El
-   enjambre solo aparece cuando el usuario pulsa **Replay**.
+1. **El autoplay se mantiene (corrección de cris, 2026-12-12 tarde) — ver §11.0.1.**
+   La primera versión de este documento proponía quitar el autoplay por completo y
+   dejar solo un diagrama estático esperando Replay. Cris pidió lo contrario:
+   *"manten el autoplay, pero al termino, permite el boton replay"* — el enjambre
+   sigue arrancando solo al cargar, exactamente como hoy, y el botón Replay se
+   mantiene deshabilitado mientras el autoplay corre; se habilita solo cuando el
+   autoplay llega a su fin (estado `governance` estable).
 2. **Un único diagrama consolidado, no 4 diagramas en 4 cuadrantes.** Tanto
    `input.jpg` como `Output.jpg` muestran una sola tubería: varios inputs a la
    izquierda (icono por tipo, ej. apretón de manos/carrito para ventas, altavoz/redes
@@ -506,18 +509,42 @@ Tres cambios de fondo, no solo de estilo:
    salidas etiquetadas a la derecha. Esto es distinto del layout actual (4 áreas en
    grilla 2x2, cada una con su propio diagrama y su propio núcleo) — ver §11.8, es la
    decisión abierta más importante de esta sección.
-3. **El núcleo de IA central se vuelve un objeto 3D real (Three.js)**, no el glifo SVG
-   plano de anillo+glow de §9.2.4.
+3. **El núcleo de IA central se vuelve un objeto 3D real**, no el glifo SVG
+   plano de anillo+glow de §9.2.4 (construido en WebGL2, sin Three.js — ver §11.4).
+
+**11.0.1 Autoplay + Replay habilitado al término (DECIDIDO)**
+
+Comportamiento final:
+
+- **Al cargar**, el enjambre arranca solo, exactamente como hoy: recorre la secuencia
+  completa una vez — letras del titular → vuelo hacia el diagrama → se posa sobre el
+  cuello de botella ("antes") → se retira revelando el diagrama "después" (§11.1,
+  pasos 2-4 de la tabla de abajo, disparados automáticamente en vez de por clic).
+- El botón **Replay está deshabilitado** (o directamente oculto) mientras ese
+  recorrido automático está en curso.
+- **Al llegar al estado final** (diagrama "después" en loop estable, núcleo 3D girando,
+  pulsos input→output continuos — paso 5 de la tabla), el enjambre WebGL ya se retiró
+  y el botón Replay se **habilita**. A partir de ahí el usuario puede pulsarlo cuantas
+  veces quiera para repetir el recorrido completo (vuelve a 2-4, el diagrama "después"
+  vuelve a mostrarse al final, Replay se deshabilita durante el recorrido y se
+  rehabilita al terminar — mismo ciclo, no es de un solo uso).
+- El diagrama "antes" (§11.2) ya no necesita existir como estado inicial separado
+  "estático pero vivo" esperando un primer clic: el primer recorrido automático lo
+  muestra brevemente (mientras el enjambre se posa) tal como lo haría un Replay manual.
+  Sigue existiendo como geometría/diseño (§11.2), solo cambia cuándo se ve: en el
+  primer paso del autoplay y en cada paso 2-3 de un Replay posterior, nunca como
+  pantalla de espera previa a cualquier interacción.
 
 **11.1 Nueva secuencia de interacción**
 
 | Paso | Qué ve el usuario | Mecanismo |
 |---|---|---|
-| 1. Carga | Hero (titular + copy + CTA) y, superpuesto/debajo, **un** diagrama de flujo SVG estilo `input.jpg`: inputs → nodos low-poly → cuello de botella rojo con ícono de advertencia → salida rota/dispersa. Los pulsos ya viajan por las líneas (lentos, erráticos, con "atascos" visibles donde se acumulan). | SVG puro (sin WebGL todavía) — reutiliza `Comet`/`<filter aiGlow>` de §9 pero con paleta de alerta (rojo/ámbar) en vez de lime/periwinkle, y nodos low-poly (§11.2). |
-| 2. Usuario pulsa **Replay** | Las letras del titular (`titlePoints()`, ya existe) se desintegran en el enjambre de partículas — mismo tratamiento núcleo+halo/chevron de §3, con pulsos de red neuronal **dentro del cuerpo del enjambre** (no solo en los núcleos finales: líneas tenues entre partículas vecinas mientras vuela, igual que §5.1.1 pero aplicado al enjambre completo en tránsito, no solo posado). | Dispara `engine.replay()` (ya existe el botón "repetir", se renombra/reutiliza como "Replay" y pasa a ser el único disparador — ya no hay autoplay en `useEffect`). |
-| 3. El enjambre se posa | El enjambre WebGL vuela desde el titular y se posa exactamente sobre la silueta del diagrama (incluyendo el cuello de botella), igual que hoy en la fase `bottleneck`/`core`, con el mismo tratamiento de partículas. | Reutiliza `layout.ts` (coordenadas del diagrama en vez de `AREA_CENTERS` de 4 cuadrantes — ver §11.8). |
+| 1. Carga | El enjambre arranca solo (autoplay, §11.0.1) — no hay pantalla de espera estática: directo a las letras del titular formándose (ver paso 2). Botón Replay deshabilitado. | `engine.ts` arranca su secuencia de fases automáticamente al montar, como hoy en v1/v2. |
+| 2. Titular → enjambre | Las letras del titular (`titlePoints()`, ya existe) se desintegran en el enjambre de partículas — mismo tratamiento núcleo+halo/chevron de §3, con pulsos de red neuronal **dentro del cuerpo del enjambre** (no solo en los núcleos finales: líneas tenues entre partículas vecinas mientras vuela, igual que §5.1.1 pero aplicado al enjambre completo en tránsito, no solo posado). | Fase `title`→`disperse` ya existente, con el tratamiento de pulsos internos añadido. |
+| 3. El enjambre se posa | El enjambre WebGL vuela desde el titular y se posa exactamente sobre la silueta del diagrama "antes" (§11.2, incluyendo el cuello de botella), igual que hoy en la fase `bottleneck`/`core`, con el mismo tratamiento de partículas. | Reutiliza `layout.ts` (coordenadas del diagrama en vez de `AREA_CENTERS` de 4 cuadrantes — ver §11.8). |
 | 4. El enjambre se retira | Las partículas se desvanecen/levantan (fade-out, no simplemente `opacity: 0` brusco — debe leerse como "se eleva y se retira", p. ej. velocidad hacia arriba + decay rápido) y queda visible el diagrama en su estado "después": nodos AI limpios, flechas verdes, check ✓, badge "10x", núcleo central en 3D animado, salidas etiquetadas. | Transición de fase nueva (`lift-off` o similar) antes de `governance`; el diagrama SVG "después" (§11.3) hace crossfade con el "antes" (§11.2) exactamente cuando el enjambre termina de retirarse. |
-| 5. Estado final | Diagrama "después" en loop estable: pulsos de datos viajando continuamente de cada input a cada output a través del núcleo 3D, mini-chips de IA a lo largo del flujo con su propio parpadeo. Sin enjambre WebGL visible (ya se retiró). Esperando un nuevo Replay. | SVG + Three.js (núcleo), ambos en loop; cero costo de GPGPU mientras no hay enjambre activo — ventaja de rendimiento real sobre el autoplay en loop actual. |
+| 5. Estado final | Diagrama "después" en loop estable: pulsos de datos viajando continuamente de cada input a cada output a través del núcleo 3D, mini-chips de IA a lo largo del flujo con su propio parpadeo. Sin enjambre WebGL visible (ya se retiró). **Botón Replay se habilita aquí** (§11.0.1). | SVG + núcleo WebGL2 (§11.4), ambos en loop; cero costo de GPGPU mientras no hay enjambre activo. |
+| 6. Usuario pulsa **Replay** | Repite el recorrido completo desde el paso 2 (titular → enjambre → se posa → se retira → estado final), con Replay deshabilitado durante el recorrido y rehabilitado al terminar. | Dispara `engine.replay()` (ya existe el botón "repetir", se renombra/reutiliza como "Replay"); ya no es autoplay-vs-manual excluyentes — el primer recorrido es automático, los siguientes son manuales, mismo mecanismo de fases para ambos. |
 
 **11.2 Diagrama "antes" (carga) — inspirado en `input.jpg`**
 
@@ -667,12 +694,14 @@ este documento queda completo. Plan de implementación:
    limpia "después" (§11.8), reemplazando `AREA_CENTERS`/`AREA_CORES`/
    `GOVERNANCE_EDGES` como arquitectura activa de render.
 2. `HeroSwarm.tsx`: diagrama "antes" en SVG puro (nodos low-poly, paleta de alerta,
-   cuello de botella rojo con ícono de advertencia, líneas rotas en la salida) visible
-   desde la carga, sin esperar al enjambre WebGL (§11.2).
-3. `engine.ts`: quitar el autoplay del `useEffect` de `HeroSwarm.tsx` — el motor se
-   crea pero no arranca su secuencia de fases hasta que el usuario pulse **Replay**
-   (§11.1 paso 2). Nueva fase de retiro/"lift-off" antes de revelar el diagrama
-   "después".
+   cuello de botella rojo con ícono de advertencia, líneas rotas en la salida), usado
+   como la silueta sobre la que se posa el enjambre en el paso 3 de la secuencia
+   (§11.2) — ya no es una pantalla de espera previa, ver §11.0.1.
+3. `engine.ts`: **mantener el autoplay** en el `useEffect` de `HeroSwarm.tsx` — el
+   motor arranca su secuencia de fases solo al montar, como hoy. Añadir estado
+   `replayEnabled` (deshabilitado durante el recorrido, habilitado al llegar a
+   `governance`) que controla si el botón Replay responde a clics (§11.0.1). Nueva
+   fase de retiro/"lift-off" antes de revelar el diagrama "después".
 4. `shaders.ts`/`engine.ts`: subconjunto de partículas con trayectoria "esfera" 3D
    proyectada para el núcleo central (§11.4), reutilizando `FS_SIM`/`VS_POINTS`.
 5. `HeroSwarm.tsx`: diagrama "después" (chips AI, núcleo central con wireframe SVG +
