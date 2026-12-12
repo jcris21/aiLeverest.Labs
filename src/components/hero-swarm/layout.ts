@@ -13,13 +13,15 @@
 // pista de profundidad (0..1) que el shader usa para variar la intensidad lime.
 
 export const LUT_W = 512;
-export const LANES = 4;
+export const LANES = 3;
 
+// Decisión de cris (2026-12-12): ya no son 4 áreas de negocio separadas —
+// una sola operación con 3 frentes de entrada genéricos. Reemplaza las 4
+// áreas (Ventas/Operaciones/Finanzas/Atención) en todo el componente.
 export const AREAS = [
-  { id: "ventas", es: "Ventas", en: "Sales" },
-  { id: "operaciones", es: "Operaciones", en: "Operations" },
-  { id: "finanzas", es: "Finanzas", en: "Finance" },
-  { id: "atencion", es: "Atención al cliente", en: "Customer service" },
+  { id: "solicitudes", es: "Solicitudes y tickets", en: "Requests & tickets" },
+  { id: "datos", es: "Documentos y datos", en: "Documents & data" },
+  { id: "integraciones", es: "Integraciones y herramientas", en: "Integrations & tools" },
 ] as const;
 
 // 0.50 deja margen seguro frente a la columna de texto responsive
@@ -30,34 +32,32 @@ export const AREAS = [
 const DOMAIN_X0 = 0.5;
 const DOMAIN_X1 = 0.985;
 
-/** Iconos de entrada, uno por área, en el borde izquierdo del diagrama (§11.8).
- * x=0.50, igual a DOMAIN_X0: antes empezaba en 0.44, que caía DENTRO de la
- * columna de texto en escritorio (ver DOMAIN_X0 arriba) y producía el
- * solapamiento texto/diagrama reportado por cris. Todo el diagrama (inputs,
- * capas, núcleo, salidas) se desplazó/comprimió en conjunto hacia la derecha
- * para mantener sus proporciones relativas. */
+/** Iconos de entrada, uno por frente (§11.8, ahora 3 en vez de 4 — una sola
+ * operación, no 4 áreas). x=0.50, igual a DOMAIN_X0: antes empezaba en 0.44,
+ * que caía DENTRO de la columna de texto en escritorio (ver DOMAIN_X0 arriba)
+ * y producía el solapamiento texto/diagrama reportado por cris. Todo el
+ * diagrama (inputs, capas, núcleo, salidas) se desplazó/comprimió en conjunto
+ * hacia la derecha para mantener sus proporciones relativas. */
 export const INPUT_POINTS: Array<[number, number]> = [
-  [0.5, 0.2],
-  [0.5, 0.4],
-  [0.5, 0.62],
-  [0.5, 0.82],
+  [0.5, 0.26],
+  [0.5, 0.52],
+  [0.5, 0.78],
 ];
 
-/** Dos capas de nodos compartidos entre las 4 entradas (§11.8). */
+/** Dos capas de nodos compartidos entre las 3 entradas (§11.8). */
 export const LAYER_POINTS: Array<[number, number]> = [
   // capa 1, más cerca de las entradas
-  [0.642, 0.18],
-  [0.642, 0.4],
-  [0.642, 0.62],
-  [0.642, 0.84],
+  [0.642, 0.24],
+  [0.642, 0.52],
+  [0.642, 0.8],
   // capa 2, más cerca del núcleo
-  [0.758, 0.32],
+  [0.758, 0.34],
   [0.758, 0.52],
-  [0.758, 0.74],
+  [0.758, 0.7],
 ];
-export const LAYER1_COUNT = 4;
+export const LAYER1_COUNT = 3;
 
-/** Núcleo único de IA (§11.4/§11.8) — las 4 áreas convergen aquí. */
+/** Núcleo único de IA (§11.4/§11.8) — los 3 frentes convergen aquí. */
 export const CORE_POINT: [number, number] = [0.869, 0.52];
 export const CORE_RADIUS = 0.09;
 
@@ -91,10 +91,9 @@ export const GOVERNANCE_EDGES: Array<[number, number]> = [
 /** Dónde se posa el caos propio de cada área en el carril "antes" — entre su
  * entrada y la capa de nodos, no en una celda 2x2 aislada (§11.8). */
 const BEFORE_CENTERS: Array<[number, number]> = [
-  [0.571, 0.2],
-  [0.571, 0.4],
-  [0.571, 0.62],
-  [0.571, 0.82],
+  [0.571, 0.26],
+  [0.571, 0.52],
+  [0.571, 0.78],
 ];
 
 type P = [number, number];
@@ -265,8 +264,8 @@ const BOTTLENECKS = [funnelPath, crossingPath, queuePath, wheelPath];
  * (θ,φ) proyectada con perspectiva débil, barrida en espiral conforme u avanza
  * de 0 a 1 — así cada carril recorre casi toda la superficie en vez de un solo
  * anillo plano, sin necesitar rotación en tiempo real ni un segundo contexto
- * WebGL. Los 4 carriles comparten el mismo CORE_POINT con una fase de longitud
- * distinta, por eso las 4 áreas convergen en un único núcleo.
+ * WebGL. Los 3 carriles comparten el mismo CORE_POINT con una fase de longitud
+ * distinta, por eso los 3 frentes convergen en un único núcleo.
  */
 // Inclinación fija del núcleo (eje x) para que los paralelos de latitud se
 // lean como elipses en vez de franjas horizontales — ver nota en

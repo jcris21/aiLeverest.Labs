@@ -58,6 +58,10 @@ uniform sampler2D uPathB;   // 4 áreas con flujos embotellados
 uniform sampler2D uPathC;   // organización fusionada con núcleos de IA
 uniform ivec2 uGrid;
 uniform int uLutW;
+uniform int uLanes;         // nº de carriles reales de uPathB/uPathC (antes
+                            // fijo en 4 vía "id & 3" — con LANES=3 eso leía
+                            // una fila fuera de la textura para 1 de cada 4
+                            // partículas; ver engine.ts LANES/dataTexture).
 uniform float uDt;
 uniform float uTime;
 uniform float uNoiseTime;   // reloj aparte para el ruido curl: nunca se congela
@@ -90,7 +94,7 @@ vec4 lut(sampler2D tex, float u, int lane) {
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   int id = ij.y * uGrid.x + ij.x;
-  int lane = id & 3;
+  int lane = id % uLanes;
 
   vec4 P = texelFetch(uPos, ij, 0);
   vec4 V = texelFetch(uVel, ij, 0);

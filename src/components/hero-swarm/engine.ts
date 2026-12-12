@@ -294,7 +294,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
         tit[i * 4 + 1] = p[1] + (Math.random() - 0.5) * 0.004;
       } else {
         // Sin titular medible, el preámbulo arranca ya en las áreas.
-        const c = centers[i & 3];
+        const c = centers[i % centers.length];
         tit[i * 4 + 0] = c[0];
         tit[i * 4 + 1] = c[1];
       }
@@ -474,6 +474,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     bindTex(4, texPathC, uSim.uPathC);
     gl!.uniform2i(uSim.uGrid!, gw, gh);
     gl!.uniform1i(uSim.uLutW!, LUT_W);
+    gl!.uniform1i(uSim.uLanes!, LANES);
     gl!.uniform1f(uSim.uDt!, dt);
     gl!.uniform1f(uSim.uTime!, elapsed);
     gl!.uniform1f(uSim.uNoiseTime!, noiseClock);

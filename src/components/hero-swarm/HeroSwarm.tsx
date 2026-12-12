@@ -448,19 +448,19 @@ function AfterDiagram({
   );
 }
 
-// Métricas ilustrativas "antes/después" por área (hero-swarm-v2-spec.md §10).
-// PLACEHOLDER: pendiente de que cris confirme cifras reales por área.
+// Métricas ilustrativas "antes/después" por frente de entrada (hero-swarm-v2-spec.md §10).
+// PLACEHOLDER: pendiente de que cris confirme cifras reales. Reducido de 4 a 3
+// entradas (decisión 2026-12-12: una sola operación, no 4 áreas).
 const AREA_METRICS: Array<{ before: string; after: string; mult: string }> = [
   { before: "48h", after: "12min", mult: "×240" },
   { before: "3 días", after: "20min", mult: "×216" },
   { before: "6h", after: "4min", mult: "×90" },
-  { before: "22/h", after: "140/h", mult: "×6" },
 ];
 
 // Cifras agregadas (velocidad/agilidad/capacidad) — también placeholder.
 const AGGREGATE_METRICS = [
   { value: "×12", label: "velocidad de respuesta" },
-  { value: "×5", label: "agilidad entre áreas" },
+  { value: "×5", label: "agilidad entre frentes" },
   { value: "×4", label: "capacidad operativa" },
 ];
 
@@ -519,7 +519,7 @@ const METRICS = [
 
 const CAPTION: Record<Phase, string> = {
   title: "el enjambre se posa sobre la organización",
-  before: "01 · cuatro áreas, un solo flujo embotellado",
+  before: "01 · tres frentes de entrada, un solo flujo embotellado",
   core: "02 · se forma el núcleo único de IA",
   liftoff: "el enjambre se eleva y se retira",
   after: "03 · el flujo opera, gobernado por el núcleo de IA",
@@ -803,8 +803,9 @@ export default function HeroSwarm() {
               transition: "opacity .9s ease .1s",
             }}
           >
-            Cuatro áreas, cuatro atascos. Posamos inteligencia sobre tu operación
-            hasta que opera como una sola: simple, ágil y con capacidad de sobra.
+            Una operación, tres frentes de entrada, un mismo cuello de botella.
+            Posamos inteligencia sobre tu operación hasta que opera como una
+            sola: simple, ágil y con capacidad de sobra.
           </p>
 
           <div
