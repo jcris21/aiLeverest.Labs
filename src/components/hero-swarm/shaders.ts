@@ -54,7 +54,7 @@ precision highp sampler2D;
 uniform sampler2D uPos;
 uniform sampler2D uVel;
 uniform sampler2D uTitle;   // destino durante el preámbulo (titular)
-uniform sampler2D uPathB;   // 4 áreas con flujos embotellados
+uniform sampler2D uPathB;   // rutas del grafo "antes" (flow.ts), una por carril
 uniform sampler2D uPathC;   // organización fusionada con núcleos de IA
 uniform ivec2 uGrid;
 uniform int uLutW;
@@ -69,7 +69,8 @@ uniform float uNoiseTime;   // reloj aparte para el ruido curl: nunca se congela
                             // atrapado en un campo de ruido estático al pausar
                             // el tiempo de fase (debug ?seek&hold).
 uniform float uDisperse;    // 0 = titular, 1 = diagrama
-uniform float uApproach;    // 0 = enjambre suelto, observando (§12), 1 = ya aterrizado
+uniform float uApproach;    // 0 = bandada en espera (observe, §12), 1 = posada en el grafo
+uniform vec2 uFlock;        // centro de la bandada en espera (lo mueve engine.ts)
 uniform float uFusion;      // 0 = diagrama "antes" atascado, 1 = núcleo formado
 uniform float uLiftOff;     // 0 = posado, 1 = elevado y a punto de desvanecerse
 uniform float uAspect;
@@ -110,19 +111,25 @@ void main() {
   float spd = mix(B.z, C.z, uFusion);
   u = fract(u + dt * uSpeedBase * spd * (0.75 + 0.5 * h.x));
 
-  // Durante "observe" el enjambre vuela suelto en torno al cuello de botella
-  // en vez de posarse sobre su trazo exacto (§12.1 paso 3): un jitter grande
-  // que se encoge a medida que uApproach avanza da la lectura de "aproximación",
-  // sin necesitar un camino LUT aparte para el vuelo previo al aterrizaje.
-  float looseJitter = mix(0.22, 0.009, uApproach);
-  vec2 jitter = (hash22(vec2(ij) + 7.13) - 0.5) * mix(looseJitter, 0.005, uFusion);
+  vec2 jitter = (hash22(vec2(ij) + 7.13) - 0.5) * mix(0.009, 0.005, uFusion);
   vec2 pathTarget = mix(B.xy, C.xy, uFusion) + jitter;
   vec2 titleTarget = texelFetch(uTitle, ij, 0).xy;
-  vec2 target = mix(titleTarget, pathTarget, uDisperse);
+
+  // Observación (§12.1 paso 3): el enjambre NO se posa todavía. Vuela como una
+  // bandada compacta que gira sobre sí misma por la franja superior, fuera del
+  // grafo, para que el workflow vivo se lea sin tapar. uApproach la trae al
+  // grafo después (paso 4). Núcleo denso + halo, como la murmuración de referencia.
+  vec2 hf = hash22(vec2(ij) + 3.71);
+  float fr = 0.085 * pow(hf.x, 0.7) * (h.y < 0.78 ? 1.0 : 1.7);
+  float fa = hf.y * 6.2831 + uNoiseTime * (0.45 + 0.5 * h.x);
+  vec2 flockTarget = uFlock + vec2(cos(fa) * fr / uAspect, sin(fa) * fr * 0.55);
+  vec2 target = mix(titleTarget, mix(flockTarget, pathTarget, uApproach), uDisperse);
 
   // Tramo oculto: el grano se teletransporta en vez de perseguir al objetivo,
   // así no cruza la escena en diagonal mientras vuelve a su área.
-  float hidden = step(mix(B.w, C.w, uFusion), -0.995);
+  // Solo con el enjambre ya posado: en la bandada (o en vuelo hacia el grafo)
+  // teletransportar al camino lo haría aparecer sobre el diagrama antes de tiempo.
+  float hidden = step(mix(B.w, C.w, uFusion), -0.995) * step(0.98, uApproach);
   P.xy = mix(P.xy, pathTarget, hidden);
   V.xy *= 1.0 - hidden;
 
@@ -130,14 +137,14 @@ void main() {
   // Resorte casi críticamente amortiguado: los granos se asientan sobre el
   // camino en vez de oscilar alrededor. Al elevarse (§11.0.1/§11.1 paso 4) el
   // resorte se afloja para que el grano deje de perseguir el camino.
-  float k = mix(26.0, 55.0, uFusion) * mix(0.3, 1.0, uApproach) * (1.0 - 0.85 * uLiftOff);
+  float k = mix(26.0, 55.0, uFusion) * mix(0.55, 1.0, uApproach) * (1.0 - 0.85 * uLiftOff);
   vec2 acc = d * k;
   acc -= V.xy * (1.8 * sqrt(max(k, 1.0)));
 
   // Bandada: ruido curl, fuerte mientras hay caos y casi nulo ya fusionado.
-  // Durante "observe" se refuerza (vuelo suelto, orbitando sin posarse).
+  // En la bandada en espera se refuerza un poco (vuelo orgánico, no rígido).
   vec2 q = vec2(P.x * uAspect, P.y) * 5.0 + vec2(uNoiseTime * 0.24, -uNoiseTime * 0.17);
-  acc += curl(q) * mix(0.30, 0.05, uFusion) * mix(1.8, 1.0, uApproach) * (0.45 + h.y);
+  acc += curl(q) * mix(0.30, 0.05, uFusion) * mix(1.35, 1.0, uApproach) * (0.45 + h.y);
 
   // Puntero: repele de cerca.
   vec2 pd = (P.xy - uPointer) * vec2(uAspect, 1.0);
@@ -184,6 +191,7 @@ uniform int uStride;
 uniform int uCount;
 uniform float uPointSize;
 uniform float uFusion;
+uniform float uApproach; // 0 = bandada en espera (observe), 1 = posada en el grafo
 uniform float uAspect;
 uniform int uDebug;
 out vec3 vCol;
@@ -224,7 +232,7 @@ void main() {
   vec3 lime = vec3(0.804, 0.945, 0.231);   // #CDF13B
   vec3 peri = vec3(0.357, 0.549, 1.0);     // #5B8CFF
 
-  vec3 c = mix(ink, jam, stuck * (1.0 - uFusion) * 0.85);
+  vec3 c = mix(ink, jam, stuck * (1.0 - uFusion) * 0.85 * uApproach);
   c = mix(c, lime, clamp(P.z, 0.0, 1.0) * uFusion);
   c = mix(c, peri, clamp(V.z, 0.0, 1.0));
   vCol = c;
@@ -240,7 +248,13 @@ void main() {
 
   // P.z negativo = tramo de retorno fuera de escena: el grano se apaga.
   float vis = 1.0 + min(P.z, 0.0);
-  vW = (0.5 + 0.5 * smoothstep(0.0, 0.45, sp)) * clamp(vis, 0.0, 1.0);
+  // En la bandada compacta cada grano pinta menos: se lee como murmuración
+  // (núcleo + halo de puntos), no como una mancha saturada.
+  // En la bandada solo se ve ~6% de los granos, a opacidad plena: se lee como
+  // una murmuración de puntos nítidos, no como una mancha gris. El resto
+  // aparece a medida que el enjambre baja a posarse sobre el grafo.
+  float scout = step(hash12(vec2(ij) + 29.3), 0.06);
+  vW = (0.5 + 0.5 * smoothstep(0.0, 0.45, sp)) * clamp(vis, 0.0, 1.0) * mix(scout, 1.0, smoothstep(0.0, 0.6, uApproach));
   float sizeHalo = uPointSize * (0.8 + sp * 1.1);
   float sizeCore = uPointSize * (0.55 + sp * 0.75);
   gl_PointSize = mix(sizeHalo, sizeCore, vCore);

@@ -12,8 +12,12 @@
 // el grano (tramo de retorno fuera del lienzo); en el carril "núcleo" w es una
 // pista de profundidad (0..1) que el shader usa para variar la intensidad lime.
 
+import { BOTTLENECK, FLOW_NODES, SWARM_ROUTES, routePolyline } from "./flow";
+
 export const LUT_W = 512;
-export const LANES = 3;
+// Un carril por ruta del grafo "antes" (flow.ts): 12 rutas que cubren todas
+// sus aristas, así el enjambre llena el workflow completo al posarse (§12.1).
+export const LANES = SWARM_ROUTES.length;
 
 // Decisión de cris (2026-12-12): ya no son 4 áreas de negocio separadas —
 // una sola operación con 3 frentes de entrada genéricos. Reemplaza las 4
@@ -88,14 +92,6 @@ export const GOVERNANCE_EDGES: Array<[number, number]> = [
   [2, 0],
 ];
 
-/** Dónde se posa el caos propio de cada área en el carril "antes" — entre su
- * entrada y la capa de nodos, no en una celda 2x2 aislada (§11.8). */
-const BEFORE_CENTERS: Array<[number, number]> = [
-  [0.571, 0.26],
-  [0.571, 0.52],
-  [0.571, 0.78],
-];
-
 type P = [number, number];
 
 function mulberry32(seed: number) {
@@ -108,156 +104,58 @@ function mulberry32(seed: number) {
   };
 }
 
-/** Catmull-Rom cerrado: devuelve `n` puntos equiespaciados en parámetro. */
-function closedSpline(pts: P[], n: number): P[] {
-  const m = pts.length;
-  const out: P[] = [];
-  for (let k = 0; k < n; k++) {
-    const t = (k / n) * m;
-    const i = Math.floor(t);
-    const f = t - i;
-    const p0 = pts[(i - 1 + m) % m];
-    const p1 = pts[i % m];
-    const p2 = pts[(i + 1) % m];
-    const p3 = pts[(i + 2) % m];
-    const f2 = f * f;
-    const f3 = f2 * f;
-    const x =
-      0.5 *
-      (2 * p1[0] +
-        (-p0[0] + p2[0]) * f +
-        (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * f2 +
-        (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * f3);
-    const y =
-      0.5 *
-      (2 * p1[1] +
-        (-p0[1] + p2[1]) * f +
-        (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * f2 +
-        (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * f3);
-    out.push([x, y]);
+/**
+ * Carril "antes" de un enjambre: recorre una ruta real del grafo de §12.2
+ * (flow.ts), re-muestreada por longitud de arco para que u avance parejo.
+ * La velocidad local cae cerca del cuello de botella (y en los bucles de
+ * retrabajo), así que los granos se amontonan solos justo donde el SVG vivo
+ * mostraba la cola. El último 7% es el regreso oculto (w=-1) a la entrada.
+ */
+function routeLUT(route: string[]): Float32Array {
+  const ASPECT = 1.6;
+  const poly = routePolyline(route);
+  const acc = [0];
+  for (let i = 1; i < poly.length; i++) {
+    const dx = (poly[i][0] - poly[i - 1][0]) * ASPECT;
+    const dy = poly[i][1] - poly[i - 1][1];
+    acc.push(acc[i - 1] + Math.hypot(dx, dy));
   }
-  return out;
-}
-
-/** Distancia circular en el parámetro u (ambos en [0,1)). */
-function du(a: number, b: number) {
-  const d = Math.abs(a - b);
-  return Math.min(d, 1 - d);
-}
-
-/** Construye la LUT de un camino cerrado ya con velocidad local aplicada. */
-function buildFromControl(ctrl: P[], jam: Array<[number, number]>, core = 0): Float32Array {
-  const pts = closedSpline(ctrl, LUT_W);
+  const total = acc[acc.length - 1];
+  const [bx, by] = FLOW_NODES[BOTTLENECK].p;
+  const VIS = 0.93;
   const data = new Float32Array(LUT_W * 4);
+  let j = 0;
   for (let i = 0; i < LUT_W; i++) {
     const u = i / LUT_W;
-    let speed = 0.55;
-    for (const [center, width] of jam) {
-      const g = Math.exp(-Math.pow(du(u, center) / width, 2));
-      speed *= 1 - 0.94 * g;
+    if (u >= VIS) {
+      const f = (u - VIS) / (1 - VIS);
+      const a = poly[poly.length - 1];
+      const b = poly[0];
+      data[i * 4 + 0] = a[0] + (b[0] - a[0]) * f;
+      data[i * 4 + 1] = a[1] + (b[1] - a[1]) * f;
+      data[i * 4 + 2] = 3.0;
+      data[i * 4 + 3] = -1;
+      continue;
     }
-    data[i * 4 + 0] = pts[i][0];
-    data[i * 4 + 1] = pts[i][1];
-    data[i * 4 + 2] = speed;
-    data[i * 4 + 3] = core;
+    const s = (u / VIS) * total;
+    while (j < acc.length - 2 && acc[j + 1] < s) j++;
+    const seg = acc[j + 1] - acc[j] || 1;
+    const f = (s - acc[j]) / seg;
+    const x = poly[j][0] + (poly[j + 1][0] - poly[j][0]) * f;
+    const y = poly[j][1] + (poly[j + 1][1] - poly[j][1]) * f;
+    const d = Math.hypot((x - bx) * ASPECT, y - by);
+    // Antes del cuello de botella (x < bx) el frenazo es fuerte: ahí está la cola.
+    const before = x <= bx + 0.005 ? 1 : 0.35;
+    let speed = 0.55 * (1 - 0.9 * before * Math.exp(-Math.pow(d / 0.075, 2)));
+    if (poly[j][2] === 1) speed *= 0.55; // retrabajo: lento
+    if (poly[j][2] === 2) speed *= 0.8; // salidas: hilo fino
+    data[i * 4 + 0] = x;
+    data[i * 4 + 1] = y;
+    data[i * 4 + 2] = speed * (VIS * 2.4);
+    data[i * 4 + 3] = 0;
   }
   return data;
 }
-
-/** Ventas: embudo que se angosta — entra ancho, se estrecha en un cuello, vuelve a abrirse. */
-function funnelPath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
-  const rnd = mulberry32(seed);
-  const hw = 0.095 * scale;
-  const hh = 0.08 * scale;
-  const rot = (rnd() - 0.5) * 0.3;
-  const ctrl: P[] = [
-    [cx - hw, cy - hh], // boca ancha, arriba-izq
-    [cx - hw * 0.55, cy - hh * 0.3],
-    [cx, cy], // cuello
-    [cx + hw * 0.55, cy + hh * 0.3],
-    [cx + hw, cy + hh], // boca ancha, abajo-der
-    [cx + hw * 0.6, cy + hh * 0.9],
-    [cx, cy + hh * 1.05], // vuelta por abajo
-    [cx - hw * 0.6, cy + hh * 0.9],
-  ];
-  for (const p of ctrl) {
-    const dx = p[0] - cx;
-    const dy = p[1] - cy;
-    p[0] = cx + dx * Math.cos(rot) - dy * Math.sin(rot);
-    p[1] = cy + dx * Math.sin(rot) + dy * Math.cos(rot);
-  }
-  // Un único cuello angosto: el paso por el centro (u≈0.25) cae casi a cero.
-  return buildFromControl(ctrl, [[0.25, 0.03]]);
-}
-
-/** Operaciones: cruce que se bloquea — dos lazos que se cruzan en el centro del área. */
-function crossingPath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
-  const rnd = mulberry32(seed);
-  const hw = 0.09 * scale;
-  const hh = 0.095 * scale;
-  const rot = Math.PI / 4 + (rnd() - 0.5) * 0.2;
-  // Figura en forma de "X" cerrada: dos lazos opuestos que comparten el centro.
-  const ctrl: P[] = [
-    [cx - hw, cy - hh],
-    [cx - hw * 0.15, cy - hh * 0.15],
-    [cx + hw, cy - hh],
-    [cx + hw * 0.15, cy + hh * 0.15],
-    [cx + hw, cy + hh],
-    [cx + hw * 0.15, cy - hh * 0.15],
-    [cx - hw, cy + hh],
-    [cx - hw * 0.15, cy + hh * 0.15],
-  ];
-  for (const p of ctrl) {
-    const dx = p[0] - cx;
-    const dy = p[1] - cy;
-    p[0] = cx + dx * Math.cos(rot) - dy * Math.sin(rot);
-    p[1] = cy + dx * Math.sin(rot) + dy * Math.cos(rot);
-  }
-  // Dos pasos por el cruce central (u≈0.25 y u≈0.75), ambos casi detenidos.
-  return buildFromControl(ctrl, [
-    [0.25, 0.028],
-    [0.75, 0.028],
-  ]);
-}
-
-/** Finanzas: cola serial — óvalo alargado, un único punto de cola cerca de un extremo. */
-function queuePath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
-  const rnd = mulberry32(seed);
-  const hw = 0.1 * scale;
-  const hh = 0.04 * scale;
-  const rot = (rnd() - 0.5) * 0.25;
-  const steps = 10;
-  const ctrl: P[] = [];
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const px = Math.cos(a) * hw;
-    const py = Math.sin(a) * hh;
-    ctrl.push([
-      cx + px * Math.cos(rot) - py * Math.sin(rot),
-      cy + px * Math.sin(rot) + py * Math.cos(rot),
-    ]);
-  }
-  // Un cuello largo y angosto cerca del inicio de la cola (más "serial" que el embudo).
-  return buildFromControl(ctrl, [[0.08, 0.05]]);
-}
-
-/** Atención: rueda que se satura — anillo con un único punto de fricción que gira despacio. */
-function wheelPath(cx: number, cy: number, seed: number, scale = 1): Float32Array {
-  const rnd = mulberry32(seed);
-  const r = (0.085 + rnd() * 0.01) * scale;
-  const squeeze = 0.78 + rnd() * 0.08;
-  const steps = 14;
-  const ctrl: P[] = [];
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const pinch = i === 0 ? squeeze : 1;
-    ctrl.push([cx + Math.cos(a) * r * pinch, cy + Math.sin(a) * r * pinch]);
-  }
-  // Fricción amplia y pareja, como una rueda que nunca llega a detenerse del todo.
-  return buildFromControl(ctrl, [[0.0, 0.065]]);
-}
-
-const BOTTLENECKS = [funnelPath, crossingPath, queuePath, wheelPath];
 
 /**
  * Trayectoria "esfera" del núcleo único (§11.4): parametrización esférica
@@ -306,7 +204,7 @@ export function buildPaths(kind: "before" | "core", narrow = false): Float32Arra
   for (let lane = 0; lane < LANES; lane++) {
     const row =
       kind === "before"
-        ? BOTTLENECKS[lane](BEFORE_CENTERS[lane][0], BEFORE_CENTERS[lane][1], 1000 + lane * 97, 0.8)
+        ? routeLUT(SWARM_ROUTES[lane])
         : coreSpherePath(lane);
     out.set(row, lane * LUT_W * 4);
   }

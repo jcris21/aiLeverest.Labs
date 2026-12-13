@@ -7,6 +7,7 @@ import {
   LUT_W,
   buildPaths,
   inputCenters,
+  mapX,
   titlePoints,
 } from "./layout";
 import {
@@ -458,7 +459,14 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     const fusion = smooth(clamp01((elapsed - coreAt()) / T.core));
     const liftP = clamp01((elapsed - liftOffAt()) / T.liftOff);
     const liftOff = smooth(liftP);
-    const fade = 1 - smooth(clamp01((liftP - 0.25) / 0.75));
+    // Mientras la bandada espera (observe) se atenúa un poco: el protagonista
+    // de esos 5s es el workflow vivo, no el enjambre (§12.1 paso 3).
+    const fade = (1 - smooth(clamp01((liftP - 0.25) / 0.75))) * (1 - 0.3 * disperse * (1 - approach));
+    // Centro de la bandada en espera: un "8" lento por la franja superior del
+    // escenario, sobre el grafo pero sin taparlo.
+    const w = (Math.PI * 2) / 7;
+    const ft = noiseClock;
+    const flock: [number, number] = [mapX(0.74 + 0.16 * Math.cos(w * ft), mobile), 0.08 + 0.025 * Math.sin(2 * w * ft)];
     setPhase(
       elapsed < T.titleHold + T.disperse * 0.6
         ? "title"
@@ -496,6 +504,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     gl!.uniform1f(uSim.uNoiseTime!, noiseClock);
     gl!.uniform1f(uSim.uDisperse!, disperse);
     gl!.uniform1f(uSim.uApproach!, approach);
+    gl!.uniform2f(uSim.uFlock!, flock[0], flock[1]);
     gl!.uniform1f(uSim.uFusion!, fusion);
     gl!.uniform1f(uSim.uLiftOff!, liftOff);
     gl!.uniform1f(uSim.uAspect!, aspect);
@@ -533,6 +542,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
       gl!.uniform1i(uPts.uCount!, count);
       gl!.uniform1f(uPts.uPointSize!, Math.max(1, 1.25 * accScale * (pxW / Math.max(cssW, 1))));
       gl!.uniform1f(uPts.uFusion!, fusion);
+      if (uPts.uApproach) gl!.uniform1f(uPts.uApproach, approach);
       gl!.uniform1f(uPts.uAspect!, aspect);
       if (uPts.uDebug) gl!.uniform1i(uPts.uDebug, opts.debugDraw ? 1 : 0);
       gl!.drawArrays(gl!.POINTS, 0, Math.ceil(count / stride));

@@ -13,6 +13,7 @@ import {
   outputCenters,
 } from "./layout";
 import type { HeroEngine, Phase } from "./engine";
+import BeforeFlow from "./BeforeFlow";
 
 const INK = "#1A1A1A";
 const MUTED = "#6B675F";
@@ -22,9 +23,6 @@ const PERI_DARK = "#2F4FB8"; // periwinkle oscurecido para texto sobre lime/pape
 const FRAME = "#111111";
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
-// Paleta de alerta para el diagrama "antes" (hero-swarm-v2-spec.md §11.2).
-const ALERT = "#C24A2B";
-const ALERT_SOFT = "rgba(194,74,43,.18)";
 
 /** Rastro tipo cometa: varias copias desvanecidas del mismo pulso, desfasadas
  * sobre el mismo recorrido — reemplaza la "bola sólida" por luz con estela
@@ -66,50 +64,6 @@ function Comet({
           />
         </circle>
       ))}
-    </>
-  );
-}
-
-/**
- * Flujo de congestión del diagrama "antes" (§12.2): partículas que viajan
- * input → capa 1 → capa 2 → cuello de botella, frenándose y amontonándose en
- * el último tramo (lectura de cola/atasco), más un halo que pulsa por su
- * cuenta en el núcleo — vive desde la carga, sin depender del enjambre WebGL.
- */
-function CongestionFlow({
-  inputs,
-  layer1,
-  layer2,
-  core,
-}: {
-  inputs: Array<[number, number]>;
-  layer1: Array<[number, number]>;
-  layer2: Array<[number, number]>;
-  core: [number, number];
-}) {
-  return (
-    <>
-      {inputs.map((p, i) => {
-        const q1 = layer1[Math.min(i, layer1.length - 1)];
-        const q2 = layer2[Math.min(i, layer2.length - 1)];
-        const path = `M ${p[0]} ${p[1]} L ${q1[0]} ${q1[1]} L ${q2[0]} ${q2[1]} L ${core[0]} ${core[1]}`;
-        return (
-          <Comet
-            key={`congestion${i}`}
-            path={path}
-            dur={3.2 + i * 0.6}
-            color={ALERT}
-            r={0.5}
-            count={3}
-            begin={i * 0.7}
-            // El 45% final del recorrido (capa 2 → cuello de botella) se
-            // reparte en el 80% del tiempo: el avance se frena justo donde
-            // el flujo se atasca, dando la lectura de cola, no solo de ruta.
-            keyTimes="0;0.55;1"
-            keyPoints="0;0.62;1"
-          />
-        );
-      })}
     </>
   );
 }
@@ -308,106 +262,6 @@ function CoreGlyph({ cx, cy, r, active }: { cx: number; cy: number; r: number; a
         fill={PERI_DARK}
       >
         núcleo IA
-      </text>
-    </g>
-  );
-}
-
-/**
- * Diagrama "antes" (§11.2, estilo input.jpg): inputs → cruce caótico → cuello
- * de botella rojo con ícono de advertencia → salidas rotas/dispersas. Vivo
- * desde la carga (pulsos erráticos), sin esperar al enjambre.
- */
-function BeforeDiagram({
-  narrow,
-  inputs,
-  layer1,
-  layer2,
-  core,
-}: {
-  narrow: boolean;
-  inputs: Array<[number, number]>;
-  layer1: Array<[number, number]>;
-  layer2: Array<[number, number]>;
-  core: [number, number];
-}) {
-  const nodeR = narrow ? 1.4 : 1.7;
-  return (
-    <g>
-      <defs>
-        <marker id="beforeArrow" viewBox="0 0 10 10" refX={8} refY={5} markerWidth={3.2} markerHeight={3.2} orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill={ALERT} opacity={0.8} />
-        </marker>
-      </defs>
-      {/* inputs -> capa 1, líneas que se cruzan (lectura de caos) */}
-      {inputs.map((p, i) =>
-        layer1.map((q, j) => {
-          const cross = Math.abs(i - j) >= 2; // solo algunas cruzan, no todas-con-todas
-          if (!cross && i !== j && Math.abs(i - j) !== 1) return null;
-          return (
-            <TaperLink
-              key={`i${i}l${j}`}
-              from={p}
-              to={q}
-              keyId={`i${i}l${j}`}
-              markerId="beforeArrow"
-              stroke={ALERT}
-              opacity={cross ? 0.5 : 0.75}
-              width={0.3}
-            />
-          );
-        }),
-      )}
-      {/* capa 1 -> capa 2, hacia el cuello de botella */}
-      {layer1.map((p, i) =>
-        layer2.map((q, j) => {
-          if (Math.abs(i - j) > 1.6) return null;
-          return <TaperLink key={`l1l2${i}${j}`} from={p} to={q} keyId={`l1l2${i}${j}`} markerId="beforeArrow" stroke={ALERT} opacity={0.6} width={0.3} />;
-        }),
-      )}
-      {/* capa 2 -> cuello de botella (núcleo), líneas que se bloquean */}
-      {layer2.map((p, i) => (
-        <TaperLink key={`l2c${i}`} from={p} to={core} keyId={`l2c${i}`} markerId="beforeArrow" stroke={ALERT} opacity={0.65} width={0.34} />
-      ))}
-      {/* salidas rotas/dispersas: no llegan limpias (§11.2) */}
-      {layer2.map((p, i) => {
-        const brokenEnd: [number, number] = [p[0] + (narrow ? 3 : 4), p[1] + (i % 2 ? 2.2 : -2.2)];
-        return <TaperLink key={`broken${i}`} from={p} to={brokenEnd} keyId={`broken${i}`} markerId="beforeArrow" stroke={ALERT} opacity={0.3} width={0.24} dashed />;
-      })}
-
-      {inputs.map((p, i) => (
-        <g key={i}>
-          <Chip x={p[0]} y={p[1]} r={nodeR} fill="#FFF6E6" keyId={`in${i}`} />
-          <DiagGlyph areaIndex={i} x={p[0]} y={p[1]} r={nodeR} />
-        </g>
-      ))}
-      {layer1.map((p, i) => (
-        <Chip key={`L1-${i}`} x={p[0]} y={p[1]} r={nodeR * 0.8} fill="#FFF6E6" keyId={`L1-${i}`} />
-      ))}
-      {layer2.map((p, i) => (
-        <Chip key={`L2-${i}`} x={p[0]} y={p[1]} r={nodeR * 0.8} fill="#FFF6E6" keyId={`L2-${i}`} />
-      ))}
-
-      {/* flujo vivo (§12.2): partículas que viajan y se amontonan antes del
-          cuello de botella, corre por su cuenta desde la carga */}
-      <CongestionFlow inputs={inputs} layer1={layer1} layer2={layer2} core={core} />
-
-      {/* cúmulo de cuello de botella: denso, rojo, con ícono de advertencia,
-          con un halo que pulsa por su cuenta (congestión viva, no estática) */}
-      <circle cx={core[0]} cy={core[1]} r={nodeR * 2.6} fill={ALERT_SOFT} filter="url(#aiGlow)">
-        <animate attributeName="r" values={`${nodeR * 2.2};${nodeR * 3.0};${nodeR * 2.2}`} dur="2.8s" repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.7;1;0.7" dur="2.8s" repeatCount="indefinite" />
-      </circle>
-      <Chip x={core[0]} y={core[1]} r={nodeR * 1.5} fill={ALERT} keyId="bottleneck-core" />
-      <path
-        d={`M ${core[0]} ${core[1] - nodeR * 0.85} L ${core[0] + nodeR * 0.8} ${core[1] + nodeR * 0.7} L ${core[0] - nodeR * 0.8} ${core[1] + nodeR * 0.7} Z`}
-        fill="none"
-        stroke="#FFF6E6"
-        strokeWidth={0.3}
-      />
-      <circle cx={core[0]} cy={core[1] - nodeR * 0.1} r={0.18} fill="#FFF6E6" />
-      <text x={core[0]} y={core[1] + nodeR * 3.1} textAnchor="middle" fontFamily={MONO} fontSize={narrow ? 2 : 2.2} letterSpacing="0.05em" fill={ALERT}>
-        cuello de botella
       </text>
     </g>
   );
@@ -653,6 +507,7 @@ export default function HeroSwarm() {
   }, []);
 
   const titleVisible = !live || phase !== "title";
+  const beforeVisible = !live || phase === "title" || phase === "observe" || phase === "before";
   const showAfterMetrics = phase === "core" || phase === "liftoff" || phase === "after";
   // Replay deshabilitado mientras el recorrido automático corre; se habilita
   // solo al llegar al estado final (hero-swarm-v2-spec.md §11.0.1).
@@ -709,6 +564,19 @@ export default function HeroSwarm() {
             <MetricChip key={i} cx={x} cy={y} metric={AREA_METRICS[i]} showAfter={showAfterMetrics} narrow={narrow} />
           ))}
 
+        {/* Diagrama "antes" vivo (§12.2): grafo + simulación de colas propia,
+            corre solo desde la carga, independiente del enjambre WebGL. */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            opacity: beforeVisible ? 1 : 0,
+            transition: "opacity .7s ease",
+          }}
+        >
+          <BeforeFlow narrow={narrow} running={beforeVisible} />
+        </div>
+
         {/* Diagrama consolidado (SVG real) + núcleo + pulsos, en las mismas
             coordenadas normalizadas que el enjambre WebGL (§11.8). Visible
             desde la carga — no espera al primer Replay. */}
@@ -723,15 +591,6 @@ export default function HeroSwarm() {
               <feGaussianBlur stdDeviation="0.7" />
             </filter>
           </defs>
-
-          <g
-            style={{
-              opacity: !live || phase === "title" || phase === "observe" || phase === "before" ? 1 : 0,
-              transition: "opacity .7s ease",
-            }}
-          >
-            <BeforeDiagram narrow={narrow} inputs={inputs} layer1={layer1} layer2={layer2} core={coreXY} />
-          </g>
 
           <AfterDiagram
             narrow={narrow}
