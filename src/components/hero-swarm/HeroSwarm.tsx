@@ -36,6 +36,8 @@ function Comet({
   r = 0.75,
   count = 4,
   begin = 0,
+  keyTimes,
+  keyPoints,
 }: {
   path: string;
   dur: number;
@@ -43,6 +45,11 @@ function Comet({
   r?: number;
   count?: number;
   begin?: number;
+  /** Con keyPoints: reparte el avance de forma no lineal (p. ej. para que el
+   * recorrido se frene cerca del cuello de botella — lectura de cola/atasco,
+   * hero-swarm-v2-spec.md §12.2). */
+  keyTimes?: string;
+  keyPoints?: string;
 }) {
   return (
     <>
@@ -53,9 +60,56 @@ function Comet({
             repeatCount="indefinite"
             begin={`${begin - i * dur * 0.09}s`}
             path={path}
+            keyTimes={keyTimes}
+            keyPoints={keyPoints}
+            calcMode={keyTimes ? "linear" : undefined}
           />
         </circle>
       ))}
+    </>
+  );
+}
+
+/**
+ * Flujo de congestión del diagrama "antes" (§12.2): partículas que viajan
+ * input → capa 1 → capa 2 → cuello de botella, frenándose y amontonándose en
+ * el último tramo (lectura de cola/atasco), más un halo que pulsa por su
+ * cuenta en el núcleo — vive desde la carga, sin depender del enjambre WebGL.
+ */
+function CongestionFlow({
+  inputs,
+  layer1,
+  layer2,
+  core,
+}: {
+  inputs: Array<[number, number]>;
+  layer1: Array<[number, number]>;
+  layer2: Array<[number, number]>;
+  core: [number, number];
+}) {
+  return (
+    <>
+      {inputs.map((p, i) => {
+        const q1 = layer1[Math.min(i, layer1.length - 1)];
+        const q2 = layer2[Math.min(i, layer2.length - 1)];
+        const path = `M ${p[0]} ${p[1]} L ${q1[0]} ${q1[1]} L ${q2[0]} ${q2[1]} L ${core[0]} ${core[1]}`;
+        return (
+          <Comet
+            key={`congestion${i}`}
+            path={path}
+            dur={3.2 + i * 0.6}
+            color={ALERT}
+            r={0.5}
+            count={3}
+            begin={i * 0.7}
+            // El 45% final del recorrido (capa 2 → cuello de botella) se
+            // reparte en el 80% del tiempo: el avance se frena justo donde
+            // el flujo se atasca, dando la lectura de cola, no solo de ruta.
+            keyTimes="0;0.55;1"
+            keyPoints="0;0.62;1"
+          />
+        );
+      })}
     </>
   );
 }
@@ -334,8 +388,16 @@ function BeforeDiagram({
         <Chip key={`L2-${i}`} x={p[0]} y={p[1]} r={nodeR * 0.8} fill="#FFF6E6" keyId={`L2-${i}`} />
       ))}
 
-      {/* cúmulo de cuello de botella: denso, rojo, con ícono de advertencia */}
-      <circle cx={core[0]} cy={core[1]} r={nodeR * 2.6} fill={ALERT_SOFT} filter="url(#aiGlow)" />
+      {/* flujo vivo (§12.2): partículas que viajan y se amontonan antes del
+          cuello de botella, corre por su cuenta desde la carga */}
+      <CongestionFlow inputs={inputs} layer1={layer1} layer2={layer2} core={core} />
+
+      {/* cúmulo de cuello de botella: denso, rojo, con ícono de advertencia,
+          con un halo que pulsa por su cuenta (congestión viva, no estática) */}
+      <circle cx={core[0]} cy={core[1]} r={nodeR * 2.6} fill={ALERT_SOFT} filter="url(#aiGlow)">
+        <animate attributeName="r" values={`${nodeR * 2.2};${nodeR * 3.0};${nodeR * 2.2}`} dur="2.8s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0.7;1;0.7" dur="2.8s" repeatCount="indefinite" />
+      </circle>
       <Chip x={core[0]} y={core[1]} r={nodeR * 1.5} fill={ALERT} keyId="bottleneck-core" />
       <path
         d={`M ${core[0]} ${core[1] - nodeR * 0.85} L ${core[0] + nodeR * 0.8} ${core[1] + nodeR * 0.7} L ${core[0] - nodeR * 0.8} ${core[1] + nodeR * 0.7} Z`}
@@ -519,6 +581,7 @@ const METRICS = [
 
 const CAPTION: Record<Phase, string> = {
   title: "el enjambre se posa sobre la organización",
+  observe: "observa el cuello de botella: el enjambre se aproxima",
   before: "01 · tres frentes de entrada, un solo flujo embotellado",
   core: "02 · se forma el núcleo único de IA",
   liftoff: "el enjambre se eleva y se retira",
@@ -663,7 +726,7 @@ export default function HeroSwarm() {
 
           <g
             style={{
-              opacity: !live || phase === "title" || phase === "before" ? 1 : 0,
+              opacity: !live || phase === "title" || phase === "observe" || phase === "before" ? 1 : 0,
               transition: "opacity .7s ease",
             }}
           >

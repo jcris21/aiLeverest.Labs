@@ -69,6 +69,7 @@ uniform float uNoiseTime;   // reloj aparte para el ruido curl: nunca se congela
                             // atrapado en un campo de ruido estático al pausar
                             // el tiempo de fase (debug ?seek&hold).
 uniform float uDisperse;    // 0 = titular, 1 = diagrama
+uniform float uApproach;    // 0 = enjambre suelto, observando (§12), 1 = ya aterrizado
 uniform float uFusion;      // 0 = diagrama "antes" atascado, 1 = núcleo formado
 uniform float uLiftOff;     // 0 = posado, 1 = elevado y a punto de desvanecerse
 uniform float uAspect;
@@ -109,7 +110,12 @@ void main() {
   float spd = mix(B.z, C.z, uFusion);
   u = fract(u + dt * uSpeedBase * spd * (0.75 + 0.5 * h.x));
 
-  vec2 jitter = (hash22(vec2(ij) + 7.13) - 0.5) * mix(0.009, 0.005, uFusion);
+  // Durante "observe" el enjambre vuela suelto en torno al cuello de botella
+  // en vez de posarse sobre su trazo exacto (§12.1 paso 3): un jitter grande
+  // que se encoge a medida que uApproach avanza da la lectura de "aproximación",
+  // sin necesitar un camino LUT aparte para el vuelo previo al aterrizaje.
+  float looseJitter = mix(0.22, 0.009, uApproach);
+  vec2 jitter = (hash22(vec2(ij) + 7.13) - 0.5) * mix(looseJitter, 0.005, uFusion);
   vec2 pathTarget = mix(B.xy, C.xy, uFusion) + jitter;
   vec2 titleTarget = texelFetch(uTitle, ij, 0).xy;
   vec2 target = mix(titleTarget, pathTarget, uDisperse);
@@ -124,13 +130,14 @@ void main() {
   // Resorte casi críticamente amortiguado: los granos se asientan sobre el
   // camino en vez de oscilar alrededor. Al elevarse (§11.0.1/§11.1 paso 4) el
   // resorte se afloja para que el grano deje de perseguir el camino.
-  float k = mix(26.0, 55.0, uFusion) * (1.0 - 0.85 * uLiftOff);
+  float k = mix(26.0, 55.0, uFusion) * mix(0.3, 1.0, uApproach) * (1.0 - 0.85 * uLiftOff);
   vec2 acc = d * k;
   acc -= V.xy * (1.8 * sqrt(max(k, 1.0)));
 
   // Bandada: ruido curl, fuerte mientras hay caos y casi nulo ya fusionado.
+  // Durante "observe" se refuerza (vuelo suelto, orbitando sin posarse).
   vec2 q = vec2(P.x * uAspect, P.y) * 5.0 + vec2(uNoiseTime * 0.24, -uNoiseTime * 0.17);
-  acc += curl(q) * mix(0.30, 0.05, uFusion) * (0.45 + h.y);
+  acc += curl(q) * mix(0.30, 0.05, uFusion) * mix(1.8, 1.0, uApproach) * (0.45 + h.y);
 
   // Puntero: repele de cerca.
   vec2 pd = (P.xy - uPointer) * vec2(uAspect, 1.0);

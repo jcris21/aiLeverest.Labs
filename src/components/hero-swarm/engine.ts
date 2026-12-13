@@ -18,7 +18,7 @@ import {
   VS_QUAD,
 } from "./shaders";
 
-export type Phase = "title" | "before" | "core" | "liftoff" | "after";
+export type Phase = "title" | "observe" | "before" | "core" | "liftoff" | "after";
 
 export type HeroEngine = {
   replay: () => void;
@@ -48,22 +48,33 @@ export type HeroOptions = {
   onLost?: () => void;
 };
 
-// Línea de tiempo, en segundos (hero-swarm-v2-spec.md §11.0.1/§11.1): el
-// autoplay recorre esta secuencia UNA vez al cargar — título → diagrama
-// "antes" sostenido → núcleo → se sostiene formado → se eleva y se retira →
-// queda el diagrama "después" en reposo, esperando Replay.
+// Línea de tiempo, en segundos (hero-swarm-v2-spec.md §11.0.1/§11.1/§12): el
+// autoplay recorre esta secuencia UNA vez al cargar — título → se dispersa →
+// pausa de OBSERVACIÓN (el enjambre vuela suelto, sin posarse, mientras el
+// diagrama "antes" vive por su cuenta) → aterriza y llena el cuello de
+// botella → núcleo → se sostiene formado → se eleva y se retira → queda el
+// diagrama "después" en reposo, esperando Replay.
 export const T = {
   titleHold: 1.2, // los granos forman el titular
-  disperse: 1.0, // se dispersan hacia el diagrama "antes"
-  beforeHold: 5.0, // diagrama "antes" (caos + cuello de botella), sostenido
+  disperse: 1.0, // se dispersan del titular (vuelan sueltos, aún no posados)
+  observeHold: 5.0, // §12.1 paso 3: pausa de observación fija, enjambre sin posarse
+  fill: 2.5, // §12.4: aterriza y llena el cuello de botella — PLACEHOLDER, pendiente de confirmar con cris
   core: 1.7, // formación del núcleo único de IA
   afterHold: 1.0, // el núcleo formado se sostiene antes de retirarse
   liftOff: 1.3, // el enjambre se eleva y se desvanece
 };
 
-/** Instante en que empieza la formación del núcleo (fin del diagrama "antes"). */
+/** Instante en que termina la dispersión y empieza la pausa de observación. */
+function observeAt() {
+  return T.titleHold + T.disperse;
+}
+/** Instante en que el enjambre empieza a aterrizar sobre el cuello de botella. */
+function fillAt() {
+  return observeAt() + T.observeHold;
+}
+/** Instante en que empieza la formación del núcleo (enjambre ya aterrizado). */
 function coreAt() {
-  return T.titleHold + T.disperse + T.beforeHold;
+  return fillAt() + T.fill;
 }
 /** Instante en que el núcleo ya está formado y empieza a sostenerse. */
 function afterAt() {
@@ -441,6 +452,9 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     if (!posTex || !velTex || !simFbo || !titleTex || !accFbo || !accTex) return;
 
     const disperse = clamp01((elapsed - T.titleHold) / T.disperse);
+    // 0 mientras el enjambre vuela suelto (observe), 1 cuando ya aterrizó y
+    // llenó el cuello de botella (hero-swarm-v2-spec.md §12.1 pasos 3-4).
+    const approach = smooth(clamp01((elapsed - fillAt()) / T.fill));
     const fusion = smooth(clamp01((elapsed - coreAt()) / T.core));
     const liftP = clamp01((elapsed - liftOffAt()) / T.liftOff);
     const liftOff = smooth(liftP);
@@ -454,7 +468,9 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
             ? "liftoff"
             : fusion > 0.02
               ? "core"
-              : "before",
+              : elapsed >= fillAt()
+                ? "before"
+                : "observe",
     );
 
     const aspect = cssW / Math.max(cssH, 1);
@@ -479,6 +495,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     gl!.uniform1f(uSim.uTime!, elapsed);
     gl!.uniform1f(uSim.uNoiseTime!, noiseClock);
     gl!.uniform1f(uSim.uDisperse!, disperse);
+    gl!.uniform1f(uSim.uApproach!, approach);
     gl!.uniform1f(uSim.uFusion!, fusion);
     gl!.uniform1f(uSim.uLiftOff!, liftOff);
     gl!.uniform1f(uSim.uAspect!, aspect);
