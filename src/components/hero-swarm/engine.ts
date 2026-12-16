@@ -5,8 +5,9 @@
 import {
   LANES,
   LUT_W,
-  areaCenters,
   buildPaths,
+  inputCenters,
+  mapX,
   titlePoints,
 } from "./layout";
 import {
@@ -18,7 +19,7 @@ import {
   VS_QUAD,
 } from "./shaders";
 
-export type Phase = "title" | "areas" | "unified";
+export type Phase = "title" | "observe" | "before" | "core" | "liftoff" | "after";
 
 export type HeroEngine = {
   replay: () => void;
@@ -48,13 +49,42 @@ export type HeroOptions = {
   onLost?: () => void;
 };
 
-// Línea de tiempo, en segundos.
+// Línea de tiempo, en segundos (hero-swarm-v2-spec.md §11.0.1/§11.1/§12): el
+// autoplay recorre esta secuencia UNA vez al cargar — título → se dispersa →
+// pausa de OBSERVACIÓN (el enjambre vuela suelto, sin posarse, mientras el
+// diagrama "antes" vive por su cuenta) → aterriza y llena el cuello de
+// botella → núcleo → se sostiene formado → se eleva y se retira → queda el
+// diagrama "después" en reposo, esperando Replay.
 export const T = {
   titleHold: 1.2, // los granos forman el titular
-  disperse: 1.0, // se dispersan hacia las cuatro áreas
-  fusionAt: 3.0, // a los 3 s se abre el centro
-  fusion: 1.6, // y se fusiona en una sola operación
+  disperse: 1.0, // se dispersan del titular (vuelan sueltos, aún no posados)
+  observeHold: 5.0, // §12.1 paso 3: pausa de observación fija, enjambre sin posarse
+  fill: 2.5, // §12.4: aterriza y llena el cuello de botella — PLACEHOLDER, pendiente de confirmar con cris
+  core: 1.7, // formación del núcleo único de IA
+  afterHold: 1.0, // el núcleo formado se sostiene antes de retirarse
+  liftOff: 1.3, // el enjambre se eleva y se desvanece
 };
+
+/** Instante en que termina la dispersión y empieza la pausa de observación. */
+function observeAt() {
+  return T.titleHold + T.disperse;
+}
+/** Instante en que el enjambre empieza a aterrizar sobre el cuello de botella. */
+function fillAt() {
+  return observeAt() + T.observeHold;
+}
+/** Instante en que empieza la formación del núcleo (enjambre ya aterrizado). */
+function coreAt() {
+  return fillAt() + T.fill;
+}
+/** Instante en que el núcleo ya está formado y empieza a sostenerse. */
+function afterAt() {
+  return coreAt() + T.core;
+}
+/** Instante en que el enjambre empieza a elevarse y retirarse. */
+function liftOffAt() {
+  return afterAt() + T.afterHold;
+}
 
 const PAPER: [number, number, number] = [1.0, 0.965, 0.902]; // #FFF6E6
 
@@ -178,6 +208,10 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
   let frameEma = 16;
   let frames = 0;
   let lastErr = "";
+  // Reloj del ruido curl: avanza con cada paso de física sin importar si el
+  // tiempo de fase está congelado (debug ?seek&hold), para que el enjambre
+  // nunca quede atrapado en un campo de ruido estático (ver shaders.ts).
+  let noiseClock = 0;
   let running = true;
   let visible = true;
   let destroyed = false;
@@ -198,9 +232,9 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
   let src = 0;
   let accSrc = 0;
 
-  const centers = areaCenters(mobile);
-  const pathB = buildPaths("jam", mobile);
-  const pathC = buildPaths("flow", mobile);
+  const centers = inputCenters(mobile);
+  const pathB = buildPaths("before", mobile);
+  const pathC = buildPaths("core", mobile);
   const texPathB = dataTexture(gl, LUT_W, LANES, pathB, gl.RGBA32F);
   const texPathC = dataTexture(gl, LUT_W, LANES, pathC, gl.RGBA32F);
 
@@ -272,7 +306,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
         tit[i * 4 + 1] = p[1] + (Math.random() - 0.5) * 0.004;
       } else {
         // Sin titular medible, el preámbulo arranca ya en las áreas.
-        const c = centers[i & 3];
+        const c = centers[i % centers.length];
         tit[i * 4 + 0] = c[0];
         tit[i * 4 + 1] = c[1];
       }
@@ -415,14 +449,40 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     if (loc) gl!.uniform1i(loc, unit);
   }
 
-  function step(dt: number, elapsed: number) {
+  function step(dt: number, elapsed: number, draw = true) {
     if (!posTex || !velTex || !simFbo || !titleTex || !accFbo || !accTex) return;
 
     const disperse = clamp01((elapsed - T.titleHold) / T.disperse);
-    const fusion = smooth(clamp01((elapsed - T.fusionAt) / T.fusion));
-    setPhase(elapsed < T.titleHold + T.disperse * 0.6 ? "title" : fusion > 0.55 ? "unified" : "areas");
+    // 0 mientras el enjambre vuela suelto (observe), 1 cuando ya aterrizó y
+    // llenó el cuello de botella (hero-swarm-v2-spec.md §12.1 pasos 3-4).
+    const approach = smooth(clamp01((elapsed - fillAt()) / T.fill));
+    const fusion = smooth(clamp01((elapsed - coreAt()) / T.core));
+    const liftP = clamp01((elapsed - liftOffAt()) / T.liftOff);
+    const liftOff = smooth(liftP);
+    // Mientras la bandada espera (observe) se atenúa un poco: el protagonista
+    // de esos 5s es el workflow vivo, no el enjambre (§12.1 paso 3).
+    const fade = (1 - smooth(clamp01((liftP - 0.25) / 0.75))) * (1 - 0.3 * disperse * (1 - approach));
+    // Centro de la bandada en espera: un "8" lento por la franja superior del
+    // escenario, sobre el grafo pero sin taparlo.
+    const w = (Math.PI * 2) / 7;
+    const ft = noiseClock;
+    const flock: [number, number] = [mapX(0.74 + 0.16 * Math.cos(w * ft), mobile), 0.08 + 0.025 * Math.sin(2 * w * ft)];
+    setPhase(
+      elapsed < T.titleHold + T.disperse * 0.6
+        ? "title"
+        : liftP >= 1
+          ? "after"
+          : elapsed >= liftOffAt()
+            ? "liftoff"
+            : fusion > 0.02
+              ? "core"
+              : elapsed >= fillAt()
+                ? "before"
+                : "observe",
+    );
 
     const aspect = cssW / Math.max(cssH, 1);
+    noiseClock += dt;
 
     // --- simulación ---
     const dst = 1 - src;
@@ -438,10 +498,15 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     bindTex(4, texPathC, uSim.uPathC);
     gl!.uniform2i(uSim.uGrid!, gw, gh);
     gl!.uniform1i(uSim.uLutW!, LUT_W);
+    gl!.uniform1i(uSim.uLanes!, LANES);
     gl!.uniform1f(uSim.uDt!, dt);
     gl!.uniform1f(uSim.uTime!, elapsed);
+    gl!.uniform1f(uSim.uNoiseTime!, noiseClock);
     gl!.uniform1f(uSim.uDisperse!, disperse);
+    gl!.uniform1f(uSim.uApproach!, approach);
+    gl!.uniform2f(uSim.uFlock!, flock[0], flock[1]);
     gl!.uniform1f(uSim.uFusion!, fusion);
+    gl!.uniform1f(uSim.uLiftOff!, liftOff);
     gl!.uniform1f(uSim.uAspect!, aspect);
     gl!.uniform2f(uSim.uPointer!, pointer[0], pointer[1]);
     gl!.uniform1f(uSim.uPointerAmt!, pointerAmt);
@@ -452,32 +517,38 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     src = dst;
 
     // --- estelas: copia atenuada del acumulador ---
-    const aDst = 1 - accSrc;
-    gl!.bindFramebuffer(gl!.FRAMEBUFFER, accFbo[aDst]);
-    gl!.drawBuffers([gl!.COLOR_ATTACHMENT0]);
-    gl!.viewport(0, 0, accW, accH);
-    gl!.useProgram(progDecay);
-    bindTex(0, accTex[accSrc], uDec.uSrc);
-    gl!.uniform2f(uDec.uInvSize!, 1 / accW, 1 / accH);
-    gl!.uniform1f(uDec.uDecay!, reduced ? 0 : (opts.decay ?? 0.82));
-    gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+    // Se omite durante los saltos gruesos de fastForward (dt grande): ese
+    // rastro no es el que dejaría la física real y mancharía el acumulador
+    // antes de que arranque el cuadro a cuadro real (ver fastForward).
+    if (draw) {
+      const aDst = 1 - accSrc;
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, accFbo[aDst]);
+      gl!.drawBuffers([gl!.COLOR_ATTACHMENT0]);
+      gl!.viewport(0, 0, accW, accH);
+      gl!.useProgram(progDecay);
+      bindTex(0, accTex[accSrc], uDec.uSrc);
+      gl!.uniform2f(uDec.uInvSize!, 1 / accW, 1 / accH);
+      gl!.uniform1f(uDec.uDecay!, reduced ? 0 : (opts.decay ?? 0.74));
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
 
-    // --- granos, con mezcla aditiva ---
-    gl!.useProgram(progPoints);
-    gl!.enable(gl!.BLEND);
-    gl!.blendFunc(gl!.ONE, gl!.ONE);
-    bindTex(0, posTex[src], uPts.uPos);
-    bindTex(1, velTex[src], uPts.uVel);
-    gl!.uniform2i(uPts.uGrid!, gw, gh);
-    gl!.uniform1i(uPts.uStride!, stride);
-    gl!.uniform1i(uPts.uCount!, count);
-    gl!.uniform1f(uPts.uPointSize!, Math.max(1, 1.25 * accScale * (pxW / Math.max(cssW, 1))));
-    gl!.uniform1f(uPts.uFusion!, fusion);
-    gl!.uniform1f(uPts.uAspect!, aspect);
-    if (uPts.uDebug) gl!.uniform1i(uPts.uDebug, opts.debugDraw ? 1 : 0);
-    gl!.drawArrays(gl!.POINTS, 0, Math.ceil(count / stride));
-    gl!.disable(gl!.BLEND);
-    accSrc = aDst;
+      // --- granos, con mezcla aditiva ---
+      gl!.useProgram(progPoints);
+      gl!.enable(gl!.BLEND);
+      gl!.blendFunc(gl!.ONE, gl!.ONE);
+      bindTex(0, posTex[src], uPts.uPos);
+      bindTex(1, velTex[src], uPts.uVel);
+      gl!.uniform2i(uPts.uGrid!, gw, gh);
+      gl!.uniform1i(uPts.uStride!, stride);
+      gl!.uniform1i(uPts.uCount!, count);
+      gl!.uniform1f(uPts.uPointSize!, Math.max(1, 1.25 * accScale * (pxW / Math.max(cssW, 1))));
+      gl!.uniform1f(uPts.uFusion!, fusion);
+      if (uPts.uApproach) gl!.uniform1f(uPts.uApproach, approach);
+      gl!.uniform1f(uPts.uAspect!, aspect);
+      if (uPts.uDebug) gl!.uniform1i(uPts.uDebug, opts.debugDraw ? 1 : 0);
+      gl!.drawArrays(gl!.POINTS, 0, Math.ceil(count / stride));
+      gl!.disable(gl!.BLEND);
+      accSrc = aDst;
+    }
 
     // --- composición sobre el papel ---
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
@@ -487,6 +558,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
     gl!.uniform2f(uCmp.uInvSize!, 1 / pxW, 1 / pxH);
     gl!.uniform3f(uCmp.uPaper!, PAPER[0], PAPER[1], PAPER[2]);
     gl!.uniform1f(uCmp.uGain!, 2.6 / Math.max(stride, 1) ** 0.5);
+    gl!.uniform1f(uCmp.uFade!, fade);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
 
@@ -614,13 +686,31 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
   }
 
 
-  /** Adelanta la física hasta `to` segundos, en pasos fijos. */
+  /**
+   * Adelanta la física hasta `to` segundos. El grueso usa un paso FIJO Y
+   * PEQUEÑO (nunca uno grande proporcional a `to`: con el resorte casi
+   * crítico (k hasta 55) un paso grande es numéricamente inestable y deja
+   * al enjambre "revotando" contra los topes de velocidad — eso, no el
+   * rastro en sí, era la causa real de la "mancha" al usar ?seek=) y no
+   * dibuja rastro (adelantar a 60 Hz con draw sería más caro de lo
+   * necesario); el último tramo se recorre a paso real CON rastro, para que
+   * el acumulador llegue a `to` tal como quedaría tras una reproducción
+   * normal.
+   */
   function fastForward(to: number) {
-    // Pasos grandes pero estables: adelantar a 60 Hz bloquearía el hilo.
-    const steps = Math.min(Math.max(Math.ceil(to * 20), 1), 90);
-    const h = to / steps;
+    const settle = Math.min(1.0, to);
+    const coarseTo = Math.max(0, to - settle);
     try {
-      for (let i = 0; i < steps; i++) step(h, (i / steps) * to);
+      if (coarseTo > 0) {
+        const h = 1 / 90; // muy por debajo del límite de estabilidad del resorte
+        const steps = Math.max(1, Math.ceil(coarseTo / h));
+        const realH = coarseTo / steps;
+        for (let i = 0; i < steps; i++) step(realH, (i / steps) * coarseTo, false);
+      }
+      const fineDt = 1 / 60;
+      const fineSteps = Math.max(1, Math.round(settle / fineDt));
+      const fh = settle / fineSteps;
+      for (let i = 0; i < fineSteps; i++) step(fh, coarseTo + (i / fineSteps) * settle, true);
     } catch (err) {
       lastErr = "ff: " + String(err);
     }
@@ -629,9 +719,10 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
   }
 
   if (reduced) {
-    // Sin animación: se calcula el estado final y se dibuja una sola vez.
-    fastForward(T.fusionAt + T.fusion + 2);
-    setPhase("unified");
+    // Sin animación: se calcula el estado final ("después") y se dibuja una
+    // sola vez, con el enjambre ya retirado.
+    fastForward(liftOffAt() + T.liftOff + 0.1);
+    setPhase("after");
     running = false;
   } else {
     if (opts.seek && opts.seek > 0) fastForward(opts.seek);
@@ -706,8 +797,9 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
       ripples.fill(0);
       t0 = performance.now() / 1000;
       last = t0;
-      phase = "areas";
+      phase = "after";
       setPhase("title");
+      running = true;
     },
     destroy() {
       destroyed = true;

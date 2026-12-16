@@ -1,33 +1,95 @@
 // Geometría del hero, en coordenadas normalizadas (0..1 sobre el canvas, y hacia abajo).
-// Produce dos "LUT" de caminos cerrados de LUT_W muestras por carril:
-//   B = cuatro áreas de negocio, cada una con su flujo embotellado
-//   C = una sola operación fluida con núcleos de IA
-// Cada muestra guarda (x, y, velocidadLocal, w). w ≥ 0 es la cercanía a un
-// núcleo de IA; w < 0 oculta el grano (tramo de retorno fuera del lienzo).
+// v3 (hero-swarm-v2-spec.md §11.8): un único diagrama de pipeline consolidado,
+// no 4 diagramas de área. Produce dos LUT de caminos cerrados de LUT_W muestras
+// por carril (uno por área, mismo mecanismo de siempre):
+//   B = carril "antes" — cada área cruza el flujo con su propio patrón de caos
+//       (funnel/cruce/cola/rueda, igual que en v2 §4) cerca de la capa de nodos.
+//   C = carril "núcleo" — los 4 carriles orbitan el MISMO CORE_POINT en una
+//       trayectoria esférica proyectada (§11.4): así es como 4 identidades de
+//       área convergen en un solo núcleo sin necesitar Three.js ni un segundo
+//       contexto WebGL.
+// Cada muestra guarda (x, y, velocidadLocal, w). En el carril "antes" w<0 oculta
+// el grano (tramo de retorno fuera del lienzo); en el carril "núcleo" w es una
+// pista de profundidad (0..1) que el shader usa para variar la intensidad lime.
+
+import { BOTTLENECK, FLOW_NODES, SWARM_ROUTES, routePolyline } from "./flow";
 
 export const LUT_W = 512;
-export const LANES = 4;
+// Un carril por ruta del grafo "antes" (flow.ts): 12 rutas que cubren todas
+// sus aristas, así el enjambre llena el workflow completo al posarse (§12.1).
+export const LANES = SWARM_ROUTES.length;
 
+// Decisión de cris (2026-12-12): ya no son 4 áreas de negocio separadas —
+// una sola operación con 3 frentes de entrada genéricos. Reemplaza las 4
+// áreas (Ventas/Operaciones/Finanzas/Atención) en todo el componente.
 export const AREAS = [
-  { id: "ventas", es: "Ventas", en: "Sales" },
-  { id: "operaciones", es: "Operaciones", en: "Operations" },
-  { id: "finanzas", es: "Finanzas", en: "Finance" },
-  { id: "atencion", es: "Atención al cliente", en: "Customer service" },
+  { id: "solicitudes", es: "Solicitudes y tickets", en: "Requests & tickets" },
+  { id: "datos", es: "Documentos y datos", en: "Documents & data" },
+  { id: "integraciones", es: "Integraciones y herramientas", en: "Integrations & tools" },
 ] as const;
 
-/** Centro de cada área en el diagrama "antes" (2x2, desplazado a la derecha). */
+// 0.50 deja margen seguro frente a la columna de texto responsive
+// (clamp(320px,42vw,620px) en HeroSwarm.tsx), cuyo borde derecho cae en
+// ~0.35–0.47 del ancho del viewport en el rango de escritorio 900–1920px.
+// 0.42 (valor anterior) quedaba DENTRO de esa columna en anchos normales
+// (1280–1536px), por eso el diagrama se dibujaba debajo/encima del texto.
+const DOMAIN_X0 = 0.5;
+const DOMAIN_X1 = 0.985;
+
+/** Iconos de entrada, uno por frente (§11.8, ahora 3 en vez de 4 — una sola
+ * operación, no 4 áreas). x=0.50, igual a DOMAIN_X0: antes empezaba en 0.44,
+ * que caía DENTRO de la columna de texto en escritorio (ver DOMAIN_X0 arriba)
+ * y producía el solapamiento texto/diagrama reportado por cris. Todo el
+ * diagrama (inputs, capas, núcleo, salidas) se desplazó/comprimió en conjunto
+ * hacia la derecha para mantener sus proporciones relativas. */
+export const INPUT_POINTS: Array<[number, number]> = [
+  [0.5, 0.26],
+  [0.5, 0.52],
+  [0.5, 0.78],
+];
+
+/** Dos capas de nodos compartidos entre las 3 entradas (§11.8). */
+export const LAYER_POINTS: Array<[number, number]> = [
+  // capa 1, más cerca de las entradas
+  [0.642, 0.24],
+  [0.642, 0.52],
+  [0.642, 0.8],
+  // capa 2, más cerca del núcleo
+  [0.758, 0.34],
+  [0.758, 0.52],
+  [0.758, 0.7],
+];
+export const LAYER1_COUNT = 3;
+
+/** Núcleo único de IA (§11.4/§11.8) — los 3 frentes convergen aquí. */
+export const CORE_POINT: [number, number] = [0.869, 0.52];
+export const CORE_RADIUS = 0.09;
+
+/** Salidas etiquetadas en el borde derecho (contenido real pendiente, §8/§11.9). */
+export const OUTPUT_POINTS: Array<[number, number]> = [
+  [0.976, 0.18],
+  [0.976, 0.36],
+  [0.976, 0.52],
+  [0.976, 0.68],
+  [0.976, 0.86],
+];
+
+/**
+ * (Histórico v1/v2, no usado en el render de v3 — ver hero-swarm-v2-spec.md
+ * §11.8. Se conserva como referencia/posible toggle, no se borra.)
+ */
 export const AREA_CENTERS: Array<[number, number]> = [
   [0.56, 0.27],
   [0.85, 0.27],
   [0.56, 0.75],
   [0.85, 0.75],
 ];
-
-/** Núcleos de IA sobre el tronco común del diagrama "después". */
-export const CORES: Array<[number, number]> = [
-  [0.57, 0.51],
-  [0.67, 0.51],
-  [0.77, 0.51],
+export const AREA_CORES: Array<[number, number]> = AREA_CENTERS;
+export const GOVERNANCE_EDGES: Array<[number, number]> = [
+  [0, 1],
+  [1, 3],
+  [3, 2],
+  [2, 0],
 ];
 
 type P = [number, number];
@@ -42,153 +104,108 @@ function mulberry32(seed: number) {
   };
 }
 
-/** Catmull-Rom cerrado: devuelve `n` puntos equiespaciados en parámetro. */
-function closedSpline(pts: P[], n: number): P[] {
-  const m = pts.length;
-  const out: P[] = [];
-  for (let k = 0; k < n; k++) {
-    const t = (k / n) * m;
-    const i = Math.floor(t);
-    const f = t - i;
-    const p0 = pts[(i - 1 + m) % m];
-    const p1 = pts[i % m];
-    const p2 = pts[(i + 1) % m];
-    const p3 = pts[(i + 2) % m];
-    const f2 = f * f;
-    const f3 = f2 * f;
-    const x =
-      0.5 *
-      (2 * p1[0] +
-        (-p0[0] + p2[0]) * f +
-        (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * f2 +
-        (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * f3);
-    const y =
-      0.5 *
-      (2 * p1[1] +
-        (-p0[1] + p2[1]) * f +
-        (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * f2 +
-        (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * f3);
-    out.push([x, y]);
-  }
-  return out;
-}
-
-/** Distancia circular en el parámetro u (ambos en [0,1)). */
-function du(a: number, b: number) {
-  const d = Math.abs(a - b);
-  return Math.min(d, 1 - d);
-}
-
 /**
- * Flujo embotellado dentro del área: un recorrido que va y vuelve sobre sí mismo,
- * con dos cuellos donde la velocidad local cae casi a cero.
+ * Carril "antes" de un enjambre: recorre una ruta real del grafo de §12.2
+ * (flow.ts), re-muestreada por longitud de arco para que u avance parejo.
+ * La velocidad local cae cerca del cuello de botella (y en los bucles de
+ * retrabajo), así que los granos se amontonan solos justo donde el SVG vivo
+ * mostraba la cola. El último 7% es el regreso oculto (w=-1) a la entrada.
  */
-function tangledPath(cx: number, cy: number, seed: number): Float32Array {
-  const rnd = mulberry32(seed);
-  const hw = 0.085;
-  const hh = 0.095;
-  // Recorrido que va y vuelve sobre sí mismo, distinto en cada área.
-  const ctrl: P[] = [];
-  const steps = 12;
-  const rot = rnd() * Math.PI;
-  const harm = 1.5 + Math.floor(rnd() * 3) * 0.5; // 1.5, 2 o 2.5 lazos
-  const pinch = [2 + Math.floor(rnd() * 3), 7 + Math.floor(rnd() * 3)];
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const loop = pinch.includes(i) ? 0.3 : 1;
-    const px = Math.cos(a) * hw * loop;
-    const py = Math.sin(a * harm + 0.4) * hh * (0.55 + 0.45 * rnd()) * loop;
-    ctrl.push([
-      cx + px * Math.cos(rot) - py * Math.sin(rot) * 0.6,
-      cy + px * Math.sin(rot) * 0.6 + py * Math.cos(rot),
-    ]);
+function routeLUT(route: string[]): Float32Array {
+  const ASPECT = 1.6;
+  const poly = routePolyline(route);
+  const acc = [0];
+  for (let i = 1; i < poly.length; i++) {
+    const dx = (poly[i][0] - poly[i - 1][0]) * ASPECT;
+    const dy = poly[i][1] - poly[i - 1][1];
+    acc.push(acc[i - 1] + Math.hypot(dx, dy));
   }
-  const pts = closedSpline(ctrl, LUT_W);
-
-  const jam = [0.18 + rnd() * 0.12, 0.58 + rnd() * 0.12];
+  const total = acc[acc.length - 1];
+  const [bx, by] = FLOW_NODES[BOTTLENECK].p;
+  const VIS = 0.93;
   const data = new Float32Array(LUT_W * 4);
+  let j = 0;
   for (let i = 0; i < LUT_W; i++) {
     const u = i / LUT_W;
-    let speed = 0.55;
-    for (const j of jam) {
-      const g = Math.exp(-Math.pow(du(u, j) / 0.035, 2));
-      speed *= 1 - 0.94 * g;
+    if (u >= VIS) {
+      const f = (u - VIS) / (1 - VIS);
+      const a = poly[poly.length - 1];
+      const b = poly[0];
+      data[i * 4 + 0] = a[0] + (b[0] - a[0]) * f;
+      data[i * 4 + 1] = a[1] + (b[1] - a[1]) * f;
+      data[i * 4 + 2] = 3.0;
+      data[i * 4 + 3] = -1;
+      continue;
     }
-    data[i * 4 + 0] = pts[i][0];
-    data[i * 4 + 1] = pts[i][1];
-    data[i * 4 + 2] = speed;
-    data[i * 4 + 3] = 0; // sin núcleos de IA en el estado atascado
+    const s = (u / VIS) * total;
+    while (j < acc.length - 2 && acc[j + 1] < s) j++;
+    const seg = acc[j + 1] - acc[j] || 1;
+    const f = (s - acc[j]) / seg;
+    const x = poly[j][0] + (poly[j + 1][0] - poly[j][0]) * f;
+    const y = poly[j][1] + (poly[j + 1][1] - poly[j][1]) * f;
+    const d = Math.hypot((x - bx) * ASPECT, y - by);
+    // Antes del cuello de botella (x < bx) el frenazo es fuerte: ahí está la cola.
+    const before = x <= bx + 0.005 ? 1 : 0.35;
+    let speed = 0.55 * (1 - 0.9 * before * Math.exp(-Math.pow(d / 0.075, 2)));
+    if (poly[j][2] === 1) speed *= 0.55; // retrabajo: lento
+    if (poly[j][2] === 2) speed *= 0.8; // salidas: hilo fino
+    data[i * 4 + 0] = x;
+    data[i * 4 + 1] = y;
+    data[i * 4 + 2] = speed * (VIS * 2.4);
+    data[i * 4 + 3] = 0;
   }
   return data;
 }
 
 /**
- * Carril de la organización fusionada: sale del área, entra en el tronco común,
- * atraviesa los tres núcleos de IA, sale por la derecha y vuelve por fuera del
- * lienzo (tramo invisible y muy rápido) para cerrar el ciclo.
+ * Trayectoria "esfera" del núcleo único (§11.4): parametrización esférica
+ * (θ,φ) proyectada con perspectiva débil, barrida en espiral conforme u avanza
+ * de 0 a 1 — así cada carril recorre casi toda la superficie en vez de un solo
+ * anillo plano, sin necesitar rotación en tiempo real ni un segundo contexto
+ * WebGL. Los 3 carriles comparten el mismo CORE_POINT con una fase de longitud
+ * distinta, por eso los 3 frentes convergen en un único núcleo.
  */
-function lanePath(lane: number): Float32Array {
-  const [ax, ay] = AREA_CENTERS[lane];
-  const off = (lane - 1.5) * 0.011; // los cuatro carriles casi se superponen
-  const trunkY = 0.51 + off;
-  const ctrl: P[] = [
-    [ax, ay], // 0 · el área
-    [ax - 0.02, ay + (0.51 - ay) * 0.55],
-    [0.47, trunkY], // 2 · entrada al tronco común
-    [CORES[0][0], trunkY], // 3
-    [CORES[1][0], trunkY], // 4
-    [CORES[2][0], trunkY], // 5
-    [0.88, trunkY + (lane - 1.5) * 0.02], // 6 · salida
-    [1.35, trunkY - 0.1], // 7 · ya fuera del lienzo
-    [1.6, -0.6], // 8
-    [ax + 0.3, ay - (0.51 - ay) * 0.9], // 9 · sigue fuera del lienzo
-    // 10 · reaparece justo al lado del área, alineado con la salida hacia el
-    // tronco, para que la curva no se dispare fuera del encuadre.
-    [ax + 0.1, ay - (0.51 - ay) * 0.35],
-  ];
-  const pts = closedSpline(ctrl, LUT_W);
-  const n = ctrl.length;
+// Inclinación fija del núcleo (eje x) para que los paralelos de latitud se
+// lean como elipses en vez de franjas horizontales — ver nota en
+// coreWireframe() más abajo. Compartida por ambas funciones para que la
+// nube de partículas WebGL y las líneas SVG del wireframe queden alineadas.
+const CORE_TILT = 0.4;
+const CORE_TILT_COS = Math.cos(CORE_TILT);
+const CORE_TILT_SIN = Math.sin(CORE_TILT);
 
-  // Tramo de retorno: entre los nodos 7 y 10, fuera del lienzo.
-  const uReturnStart = 6.15 / n;
-  const uReturnEnd = 10.97 / n;
-
+function coreSpherePath(lane: number): Float32Array {
+  const [cx, cy] = CORE_POINT;
+  const R = CORE_RADIUS;
+  const wraps = 9; // vueltas de longitud por barrido polo-a-polo-a-polo
+  const phase = (lane / LANES) * Math.PI * 2;
   const data = new Float32Array(LUT_W * 4);
   for (let i = 0; i < LUT_W; i++) {
     const u = i / LUT_W;
-    const returning = u > uReturnStart && u < uReturnEnd;
-    let speed = returning ? 9.0 : 1.5;
-    let core = 0;
-    if (returning) {
-      // Se desvanece al salir y reaparece al volver a entrar por arriba.
-      const r = (u - uReturnStart) / (uReturnEnd - uReturnStart);
-      core = -Math.min(1, r / 0.06, (1 - r) / 0.05);
-    } else {
-      for (let c = 0; c < CORES.length; c++) {
-        const uc = (3 + c) / n;
-        const g = Math.exp(-Math.pow(du(u, uc) / 0.026, 2));
-        core = Math.max(core, g);
-        // Pequeña pausa de proceso en el núcleo y acelerón a la salida.
-        speed *= 1 - 0.45 * g;
-      }
-      speed *= 1 + 0.6 * Math.exp(-Math.pow(du(u, 5.7 / n) / 0.05, 2));
-    }
-    data[i * 4 + 0] = pts[i][0];
-    data[i * 4 + 1] = pts[i][1];
-    data[i * 4 + 2] = speed;
-    data[i * 4 + 3] = core;
+    const theta = (1 - Math.cos(u * Math.PI * 2)) * (Math.PI / 2); // 0 → π → 0
+    const phi = u * Math.PI * 2 * wraps + phase;
+    const x3 = Math.sin(theta) * Math.cos(phi);
+    const y3raw = Math.cos(theta);
+    const z3raw = Math.sin(theta) * Math.sin(phi);
+    // rotación alrededor del eje x: da profundidad real (oclusión) y hace
+    // que las líneas de latitud dejen de ser perfectamente horizontales.
+    const y3 = y3raw * CORE_TILT_COS - z3raw * CORE_TILT_SIN;
+    const z3 = y3raw * CORE_TILT_SIN + z3raw * CORE_TILT_COS;
+    data[i * 4 + 0] = cx + R * x3;
+    data[i * 4 + 1] = cy + R * y3 * 0.94;
+    data[i * 4 + 2] = 0.5; // barrido continuo, sin atasco
+    data[i * 4 + 3] = 0.3 + 0.7 * (0.5 + 0.5 * z3); // profundidad → intensidad lime
   }
   return data;
 }
 
 /** LUT completa (LUT_W x LANES) para un estado. */
-export function buildPaths(kind: "jam" | "flow", narrow = false): Float32Array {
+export function buildPaths(kind: "before" | "core", narrow = false): Float32Array {
   const out = new Float32Array(LUT_W * LANES * 4);
   for (let lane = 0; lane < LANES; lane++) {
     const row =
-      kind === "jam"
-        ? tangledPath(AREA_CENTERS[lane][0], AREA_CENTERS[lane][1], 1000 + lane * 97)
-        : lanePath(lane);
+      kind === "before"
+        ? routeLUT(SWARM_ROUTES[lane])
+        : coreSpherePath(lane);
     out.set(row, lane * LUT_W * 4);
   }
   if (narrow) {
@@ -200,15 +217,81 @@ export function buildPaths(kind: "jam" | "flow", narrow = false): Float32Array {
 /**
  * En escritorio el diagrama vive en la mitad derecha, con el texto encima; en
  * móvil el lienzo va debajo del texto y puede usar todo el ancho, así que la
- * franja 0.44–1.00 se estira a 0.10–0.92.
+ * franja de entradas→salidas se estira a casi todo el ancho disponible.
  */
 export function mapX(x: number, narrow: boolean): number {
-  return narrow ? 0.1 + (x - 0.44) * (0.82 / 0.56) : x;
+  return narrow ? 0.08 + (x - DOMAIN_X0) * (0.86 / (DOMAIN_X1 - DOMAIN_X0)) : x;
 }
 
-/** Centros de las cuatro áreas ya adaptados al encuadre. */
+function mapPts(pts: Array<[number, number]>, narrow: boolean): Array<[number, number]> {
+  return pts.map(([x, y]) => [mapX(x, narrow), y] as P);
+}
+
+export function inputCenters(narrow: boolean): Array<[number, number]> {
+  return mapPts(INPUT_POINTS, narrow);
+}
+export function layerCenters(narrow: boolean): Array<[number, number]> {
+  return mapPts(LAYER_POINTS, narrow);
+}
+export function outputCenters(narrow: boolean): Array<[number, number]> {
+  return mapPts(OUTPUT_POINTS, narrow);
+}
+export function corePoint(narrow: boolean): [number, number] {
+  return [mapX(CORE_POINT[0], narrow), CORE_POINT[1]];
+}
+/** Radio del núcleo ya adaptado al encuadre (el estiramiento en móvil no es
+ * uniforme en x, así que se usa un radio algo mayor para compensar). */
+export function coreRadius(narrow: boolean): number {
+  return narrow ? CORE_RADIUS * 1.5 : CORE_RADIUS;
+}
+
+/** Centros de las cuatro áreas ya adaptados al encuadre (histórico, sin uso en v3). */
 export function areaCenters(narrow: boolean): P[] {
   return AREA_CENTERS.map(([x, y]) => [mapX(x, narrow), y] as P);
+}
+
+/**
+ * Meridianos y paralelos del núcleo esférico, en coordenadas UNITARIAS (radio
+ * 1, centro en el origen) — fijos, no rotan en tiempo real (§11.4). El llamador
+ * los escala por `coreRadius(narrow)` y los traslada a `corePoint(narrow)`.
+ *
+ * Cada punto es [x, y, z]: z es la profundidad POST-inclinación (CORE_TILT),
+ * positiva hacia el espectador. Sin esta inclinación los paralelos (theta fijo,
+ * phi barriendo) proyectan a y=cos(theta) CONSTANTE — una línea perfectamente
+ * horizontal, que se lee como una franja plana en vez de una elipse. El tilt
+ * hace que la misma línea varíe en y según phi, leyéndose como una elipse 3D;
+ * z sirve además para que el llamador atenúe/trocee el tramo trasero (oclusión).
+ */
+export function coreWireframe(): Array<Array<[number, number, number]>> {
+  const steps = 40;
+  const lines: Array<Array<[number, number, number]>> = [];
+  const project = (theta: number, phi: number): [number, number, number] => {
+    const x3 = Math.sin(theta) * Math.cos(phi);
+    const y3raw = Math.cos(theta);
+    const z3raw = Math.sin(theta) * Math.sin(phi);
+    const y3 = y3raw * CORE_TILT_COS - z3raw * CORE_TILT_SIN;
+    const z3 = y3raw * CORE_TILT_SIN + z3raw * CORE_TILT_COS;
+    return [x3, y3 * 0.94, z3];
+  };
+  for (let p = 1; p <= 4; p++) {
+    const theta = (p / 5) * Math.PI;
+    const line: Array<[number, number, number]> = [];
+    for (let i = 0; i <= steps; i++) {
+      const phi = (i / steps) * Math.PI * 2;
+      line.push(project(theta, phi));
+    }
+    lines.push(line);
+  }
+  for (let m = 0; m < 6; m++) {
+    const phi = (m / 6) * Math.PI * 2;
+    const line: Array<[number, number, number]> = [];
+    for (let i = 0; i <= steps; i++) {
+      const theta = (i / steps) * Math.PI;
+      line.push(project(theta, phi));
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 /**
