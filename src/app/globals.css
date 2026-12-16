@@ -51,3 +51,11 @@ button:focus-visible {
     transition: none !important;
   }
 }
+
+/* Home: en desktop el hero original se oculta desde el primer pintado
+   (HomeConHeroSwarm monta el enjambre en su lugar), así no hay parpadeo. */
+@media (min-width: 861px) {
+  .home-swarm #hero-original {
+    display: none !important;
+  }
+}

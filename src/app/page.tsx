@@ -1,5 +1,5 @@
-import Main from "@/dc/Main";
+import HomeConHeroSwarm from "@/components/HomeConHeroSwarm";
 
 export default function Home() {
-  return <Main />;
+  return <HomeConHeroSwarm />;
 }
