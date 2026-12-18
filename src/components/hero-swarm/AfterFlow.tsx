@@ -10,7 +10,7 @@
 //  - leyenda de efectividad 10x y un supervisor humano que valida los outputs.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { mapX } from "./layout";
+import { corePoint, mapX } from "./layout";
 import type { Core3D } from "./core3d";
 
 const INK = "#1A1A1A";
@@ -107,8 +107,11 @@ function makeGeo(w: number, h: number, narrow: boolean): Geo {
   const pw = x1 - x0;
   const ph = y1 - y0;
   const S = Math.min(pw, ph);
-  const cx = x0 + pw * 0.45;
-  const cy = y0 + ph * 0.5;
+  // Mismo punto que CORE_POINT en layout.ts — el núcleo 3D grande aparece
+  // exactamente donde el enjambre se posó, sin salto (pedido de cris).
+  const [coreXN, coreYN] = corePoint(narrow);
+  const cx = coreXN * w;
+  const cy = coreYN * h;
   const R = S * 0.145;
   const r = R * 0.36;
   const dx = pw * 0.215;
