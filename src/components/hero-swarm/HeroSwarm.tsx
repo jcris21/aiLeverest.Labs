@@ -205,7 +205,7 @@ export default function HeroSwarm() {
         {/* Chips de métrica antes/después por área (hero-swarm-v2-spec.md §10),
             anclados a cada entrada. */}
         {live &&
-          !afterActive &&
+          !showAfterMetrics &&
           inputCenters(narrow).map(([x, y], i) => (
             <MetricChip key={i} cx={x} cy={y} metric={AREA_METRICS[i]} showAfter={showAfterMetrics} narrow={narrow} />
           ))}
