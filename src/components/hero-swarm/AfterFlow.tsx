@@ -24,9 +24,18 @@ const GREEN = "#2F9E5B";
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 const SERIF = "'Fraunces', Georgia, serif";
 
-const INPUTS = ["solicitudes", "documentos", "integraciones"];
-const OUTPUTS = ["propuesta", "conciliación", "reporte", "respuesta", "orden", "alerta"];
-const MINI_LABELS = ["IA · captura", "IA · clasifica", "IA · decide", "IA · ejecuta"];
+const INPUTS: Record<"es" | "en", string[]> = {
+  es: ["solicitudes", "documentos", "integraciones"],
+  en: ["requests", "documents", "integrations"],
+};
+const OUTPUTS: Record<"es" | "en", string[]> = {
+  es: ["propuesta", "conciliación", "reporte", "respuesta", "orden", "alerta"],
+  en: ["proposal", "reconcile", "report", "reply", "order", "alert"],
+};
+const MINI_LABELS: Record<"es" | "en", string[]> = {
+  es: ["IA · captura", "IA · clasifica", "IA · decide", "IA · ejecuta"],
+  en: ["AI · captures", "AI · classifies", "AI · decides", "AI · executes"],
+};
 
 // Índices de nodo.
 const IN = [0, 1, 2];
@@ -219,7 +228,21 @@ function FunnelGlyph({ x, y, s }: { x: number; y: number; s: number }) {
 }
 
 /** Supervisor humano: valida cada output antes de que salga. */
-function Supervisor({ x, y, r, font, flashRef }: { x: number; y: number; r: number; font: number; flashRef: React.Ref<SVGCircleElement> }) {
+function Supervisor({
+  x,
+  y,
+  r,
+  font,
+  flashRef,
+  lang = "es",
+}: {
+  x: number;
+  y: number;
+  r: number;
+  font: number;
+  flashRef: React.Ref<SVGCircleElement>;
+  lang?: "es" | "en";
+}) {
   return (
     <g>
       <circle ref={flashRef} cx={x} cy={y} r={r * 1.5} fill={LIME} opacity={0} />
@@ -228,10 +251,10 @@ function Supervisor({ x, y, r, font, flashRef }: { x: number; y: number; r: numb
       <circle cx={x} cy={y - r * 0.26} r={r * 0.26} fill="none" stroke={FRAME} strokeWidth={1.6} />
       <path d={`M ${x - r * 0.5} ${y + r * 0.52} Q ${x} ${y - r * 0.12} ${x + r * 0.5} ${y + r * 0.52}`} fill="none" stroke={FRAME} strokeWidth={1.6} strokeLinecap="round" />
       <text x={x} y={y + r + font * 1.5} textAnchor="middle" fontFamily={MONO} fontSize={font} fontWeight={700} fill={INK} letterSpacing="0.04em">
-        supervisor humano
+        {lang === "en" ? "human supervisor" : "supervisor humano"}
       </text>
       <text x={x} y={y + r + font * 2.8} textAnchor="middle" fontFamily={MONO} fontSize={font * 0.92} fill={MUTED}>
-        valida cada output
+        {lang === "en" ? "validates each output" : "valida cada output"}
       </text>
     </g>
   );
@@ -241,7 +264,15 @@ function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export default function AfterFlow({ narrow, active }: { narrow: boolean; active: boolean }) {
+export default function AfterFlow({
+  narrow,
+  active,
+  lang = "es",
+}: {
+  narrow: boolean;
+  active: boolean;
+  lang?: "es" | "en";
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<[number, number]>([0, 0]);
@@ -535,18 +566,18 @@ export default function AfterFlow({ narrow, active }: { narrow: boolean; active:
               <g key={n}>
                 <InputNode i={i} x={g.p[n][0]} y={g.p[n][1]} r={g.inR} />
                 <text x={g.p[n][0] - g.inR * 1.05} y={g.p[n][1] - g.inR * 1.5} fontFamily={MONO} fontSize={g.font * 0.92} fill={MUTED}>
-                  {INPUTS[i]}
+                  {INPUTS[lang][i]}
                 </text>
               </g>
             ))}
 
             {/* etiquetas de núcleos */}
             <text x={g.p[CORE][0]} y={g.p[CORE][1] + g.R * 1.42} textAnchor="middle" fontFamily={MONO} fontSize={g.font * 1.1} fontWeight={700} letterSpacing="0.12em" fill={PERI_DARK}>
-              NÚCLEO IA
+              {lang === "en" ? "AI CORE" : "NÚCLEO IA"}
             </text>
             {[M_TL, M_BL, M_TR, M_BR].map((n, i) => (
               <text key={n} x={g.p[n][0]} y={g.p[n][1] + (i % 2 ? g.r * 1.6 + g.font : -g.r * 1.55)} textAnchor="middle" fontFamily={MONO} fontSize={g.font * 0.92} fill={INK}>
-                {MINI_LABELS[i]}
+                {MINI_LABELS[lang][i]}
               </text>
             ))}
 
@@ -568,7 +599,7 @@ export default function AfterFlow({ narrow, active }: { narrow: boolean; active:
                   <rect x={x - g.pillW / 2} y={y - g.pillH / 2} width={g.pillW} height={g.pillH} rx={g.pillH / 2} fill={PAPER} stroke={FRAME} strokeWidth={1.5} />
                   <circle cx={x - g.pillW / 2 + g.pillH / 2} cy={y} r={g.pillH * 0.2} fill={GREEN} />
                   <text x={x - g.pillW / 2 + g.pillH * 0.95} y={y + g.font * 0.36} fontFamily={MONO} fontSize={g.font} fill={INK}>
-                    {OUTPUTS[i]}
+                    {OUTPUTS[lang][i]}
                   </text>
                   <text
                     ref={(el) => {
@@ -589,7 +620,7 @@ export default function AfterFlow({ narrow, active }: { narrow: boolean; active:
               );
             })}
 
-            <Supervisor x={g.p[SUP][0]} y={g.p[SUP][1]} r={g.supR} font={g.font} flashRef={supFlashRef} />
+            <Supervisor x={g.p[SUP][0]} y={g.p[SUP][1]} r={g.supR} font={g.font} flashRef={supFlashRef} lang={lang} />
           </g>
 
           {/* check + leyenda 10x en el haz verde (NEWFLUJO) */}
@@ -618,13 +649,13 @@ export default function AfterFlow({ narrow, active }: { narrow: boolean; active:
                 </text>
                 <rect x={bx + badgeW / 2 - g.font * 9.2} y={by + badgeH / 2 + 5} width={g.font * 9.2} height={g.font * 4} rx={4} fill={PAPER} opacity={0.92} />
                 <text x={bx + badgeW / 2 - 4} y={by + badgeH / 2 + g.font * 1.55} textAnchor="end" fontFamily={MONO} fontSize={g.font * 0.9} fontWeight={700} fill={INK}>
-                  efectividad
+                  {lang === "en" ? "effectiveness" : "efectividad"}
                 </text>
                 <text x={bx + badgeW / 2 - 4} y={by + badgeH / 2 + g.font * 2.65} textAnchor="end" fontFamily={MONO} fontSize={g.font * 0.82} fill={MUTED}>
                   AI-first vs.
                 </text>
                 <text x={bx + badgeW / 2 - 4} y={by + badgeH / 2 + g.font * 3.65} textAnchor="end" fontFamily={MONO} fontSize={g.font * 0.82} fill={MUTED}>
-                  flujo original
+                  {lang === "en" ? "original flow" : "flujo original"}
                 </text>
               </g>
             );

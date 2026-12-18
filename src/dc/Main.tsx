@@ -17,7 +17,7 @@ const tpl = (v) => (
 class Component extends DCBase {
   constructor(props) {
     super(props);
-    this.state = { lang: 'es', step: 0, count: 184302, hours: 12, people: 3, cost: 35, sent: false };
+    this.state = { lang: props.lang ?? 'es', step: 0, count: 184302, hours: 12, people: 3, cost: 35, sent: false };
   }
   componentDidMount() {
     this.timer = setInterval(() => {
@@ -175,7 +175,7 @@ class Component extends DCBase {
     };
   }
   renderVals() {
-    const en = this.state.lang === 'en';
+    const en = (this.props.lang ?? this.state.lang) === 'en';
     const step = this.state.step;
     const copy = en ? {
       navItems: ['services', 'method', 'plans', 'results', 'contact'],
@@ -238,8 +238,8 @@ class Component extends DCBase {
       prompt: copy.prompt, nextHint: copy.nextHint, mockNote: copy.mockNote,
       esStyle: en ? idleBtn : activeBtn,
       enStyle: en ? activeBtn : idleBtn,
-      setEs: () => this.setState({ lang: 'es' }),
-      setEn: () => this.setState({ lang: 'en' })
+      setEs: () => { this.setState({ lang: 'es' }); this.props.onLangChange?.('es'); },
+      setEn: () => { this.setState({ lang: 'en' }); this.props.onLangChange?.('en'); }
     };
   }
 }

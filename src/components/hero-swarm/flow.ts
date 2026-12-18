@@ -18,6 +18,7 @@ export type FlowNode = {
   /** Ítems por segundo que atiende cada servidor (μ). */
   rate: number;
   label?: string;
+  labelEn?: string;
 };
 
 export type FlowEdge = {
@@ -35,24 +36,25 @@ const N = (
   servers: number,
   rate: number,
   label?: string,
-): FlowNode => ({ id, kind, p, servers, rate, label });
+  labelEn?: string,
+): FlowNode => ({ id, kind, p, servers, rate, label, labelEn });
 
 // μ del cuello de botella muy por debajo de la llegada total (~3,4 ítems/s):
 // la cola crece sola, y al llenarse bloquea a las etapas anteriores.
 export const FLOW_NODES: FlowNode[] = [
-  N("in0", "input", [0.5, 0.26], 9, 99, "solicitudes y tickets"),
-  N("in1", "input", [0.5, 0.52], 9, 99, "documentos y datos"),
-  N("in2", "input", [0.5, 0.78], 9, 99, "integraciones"),
-  N("a0", "process", [0.585, 0.18], 1, 1.9, "recepción"),
-  N("a1", "process", [0.59, 0.4], 2, 1.5, "clasificación"),
-  N("a2", "process", [0.59, 0.63], 2, 1.5, "validación"),
-  N("a3", "process", [0.585, 0.84], 1, 1.9, "carga manual"),
-  N("b0", "process", [0.675, 0.28], 1, 1.8, "revisión"),
-  N("b1", "process", [0.68, 0.52], 2, 1.6, "conciliación"),
-  N("b2", "process", [0.675, 0.76], 1, 1.8, "corrección"),
-  N("c0", "process", [0.765, 0.4], 1, 2.3, "aprobación"),
-  N("c1", "process", [0.765, 0.65], 1, 2.3, "escalamiento"),
-  N("bn", "bottleneck", [0.869, 0.52], 1, 0.95, "cuello de botella"),
+  N("in0", "input", [0.5, 0.26], 9, 99, "solicitudes y tickets", "requests & tickets"),
+  N("in1", "input", [0.5, 0.52], 9, 99, "documentos y datos", "documents & data"),
+  N("in2", "input", [0.5, 0.78], 9, 99, "integraciones", "integrations"),
+  N("a0", "process", [0.585, 0.18], 1, 1.9, "recepción", "intake"),
+  N("a1", "process", [0.59, 0.4], 2, 1.5, "clasificación", "classification"),
+  N("a2", "process", [0.59, 0.63], 2, 1.5, "validación", "validation"),
+  N("a3", "process", [0.585, 0.84], 1, 1.9, "carga manual", "manual entry"),
+  N("b0", "process", [0.675, 0.28], 1, 1.8, "revisión", "review"),
+  N("b1", "process", [0.68, 0.52], 2, 1.6, "conciliación", "reconciliation"),
+  N("b2", "process", [0.675, 0.76], 1, 1.8, "corrección", "correction"),
+  N("c0", "process", [0.765, 0.4], 1, 2.3, "aprobación", "approval"),
+  N("c1", "process", [0.765, 0.65], 1, 2.3, "escalamiento", "escalation"),
+  N("bn", "bottleneck", [0.869, 0.52], 1, 0.95, "cuello de botella", "bottleneck"),
   N("o0", "output", [0.965, 0.24], 9, 99),
   N("o1", "output", [0.97, 0.42], 9, 99),
   N("o2", "output", [0.97, 0.62], 9, 99),
