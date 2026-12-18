@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { inputCenters } from "./layout";
 import type { HeroEngine, Phase } from "./engine";
 import BeforeFlow from "./BeforeFlow";
 import AfterFlow from "./AfterFlow";
+import Typewriter from "@/dc/Typewriter";
 
 const INK = "#1A1A1A";
 const MUTED = "#6B675F";
@@ -98,6 +99,7 @@ export default function HeroSwarm() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const engineRef = useRef<HeroEngine | null>(null);
+  const phaseRef = useRef<Phase>("title");
   const [phase, setPhase] = useState<Phase>("title");
   const [live, setLive] = useState(false);
   const [diag, setDiag] = useState("");
@@ -138,7 +140,10 @@ export default function HeroSwarm() {
         decay: params.has("decay") ? Number(params.get("decay")) : undefined,
         maxGrains: Number(params.get("grains")) || undefined,
         onLost: () => setLive(false),
-        onPhase: (p) => setPhase(p),
+        onPhase: (p) => {
+          phaseRef.current = p;
+          setPhase(p);
+        },
       });
       engineRef.current = engine;
       setLive(!!engine);
@@ -156,6 +161,13 @@ export default function HeroSwarm() {
       engineRef.current?.destroy();
       engineRef.current = null;
     };
+  }, []);
+
+  // El typewriter del multiplicador cambia el texto del titular en bucle; solo
+  // re-medirlo mientras los granos aún están formando las letras (fase "title")
+  // evita recalcular innecesariamente durante el resto del recorrido.
+  const handleMultiplierChange = useCallback(() => {
+    if (phaseRef.current === "title") engineRef.current?.refreshTitle();
   }, []);
 
   const titleVisible = !live || phase !== "title";
@@ -309,7 +321,7 @@ export default function HeroSwarm() {
               transition: "opacity .9s ease",
             }}
           >
-            Un enjambre de agentes sobre tu operación.
+            Agencia IA que apalanca <Typewriter words={["5x", "10x", "30x"]} onChange={handleMultiplierChange} /> tu operación.
           </h1>
 
           <p
@@ -324,9 +336,9 @@ export default function HeroSwarm() {
               transition: "opacity .9s ease .1s",
             }}
           >
-            Una operación, tres frentes de entrada, un mismo cuello de botella.
-            Posamos inteligencia sobre tu operación hasta que opera como una
-            sola: simple, ágil y con capacidad de sobra.
+            Diagnosticamos dónde la IA paga. Nuestros ingenieros la construyen
+            dentro de tu equipo. De la estrategia a un sistema en vivo que tu
+            equipo posee.
           </p>
 
           <div

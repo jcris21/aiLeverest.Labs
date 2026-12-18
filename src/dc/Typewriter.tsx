@@ -11,13 +11,24 @@ const TYPE_MS = 70; // ms por carácter al escribir
 const DELETE_MS = 45; // ms por carácter al borrar
 const HOLD_MS = 1100; // pausa con la palabra completa antes de borrar
 
-export default function Typewriter({ words }: { words: string[] }) {
+export default function Typewriter({
+  words,
+  onChange,
+}: {
+  words: string[];
+  /** Se llama tras cada cambio de texto pintado (p.ej. para re-medir el titular del enjambre). */
+  onChange?: () => void;
+}) {
   const [text, setText] = useState(words[0] ?? "");
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
     setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
+
+  useEffect(() => {
+    onChange?.();
+  }, [text, onChange]);
 
   useEffect(() => {
     if (reducedMotion || words.length < 2) {
