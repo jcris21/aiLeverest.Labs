@@ -27,6 +27,8 @@ export type HeroEngine = {
   grains: number;
   /** Diagnóstico corto, para ?debug=1 */
   diag: () => string;
+  /** Re-mide el titular (p.ej. typewriter) sin tocar la simulación en curso. */
+  refreshTitle: () => void;
 };
 
 export type HeroOptions = {
@@ -787,6 +789,7 @@ export function createHeroSwarm(opts: HeroOptions): HeroEngine | null {
 
   return {
     grains: count,
+    refreshTitle,
     diag: () =>
       `${lastErr || "ok"} · ${probe()} · ${diagMsg} · ${count} granos · ${gw}x${gh} · n${level} p${stride} · ${frameEma.toFixed(1)}ms · f${frames} · t${(performance.now() / 1000 - t0).toFixed(1)} · vis${visible ? 1 : 0} · err0x${gl.getError().toString(16)}`,
     replay() {

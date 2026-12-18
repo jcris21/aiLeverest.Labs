@@ -61,8 +61,13 @@ export const LAYER_POINTS: Array<[number, number]> = [
 ];
 export const LAYER1_COUNT = 3;
 
-/** Núcleo único de IA (§11.4/§11.8) — los 3 frentes convergen aquí. */
-export const CORE_POINT: [number, number] = [0.869, 0.52];
+/** Núcleo único de IA (§11.4/§11.8) — los 3 frentes convergen aquí.
+ * Alineado con el centro del núcleo IA 3D grande de AfterFlow.tsx (misma
+ * fórmula: x0 + pw*0.45, y0 + ph*0.5 sobre el dominio DOMAIN_X0..DOMAIN_X1,
+ * 0.07..0.885 en vertical) para que la bola del enjambre se pose exactamente
+ * donde después aparece el núcleo 3D más grande, sin salto visual — pedido
+ * de cris 2026-12-18 (antes quedaba cerca del borde derecho, x=0.869). */
+export const CORE_POINT: [number, number] = [0.71825, 0.4775];
 export const CORE_RADIUS = 0.09;
 
 /** Salidas etiquetadas en el borde derecho (contenido real pendiente, §8/§11.9). */
