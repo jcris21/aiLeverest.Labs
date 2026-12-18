@@ -2,18 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import {
-  coreRadius,
-  corePoint,
-  coreWireframe,
-  inputCenters,
-  layerCenters,
-  LAYER1_COUNT,
-  mapX,
-  outputCenters,
-} from "./layout";
+import { inputCenters } from "./layout";
 import type { HeroEngine, Phase } from "./engine";
 import BeforeFlow from "./BeforeFlow";
+import AfterFlow from "./AfterFlow";
 
 const INK = "#1A1A1A";
 const MUTED = "#6B675F";
@@ -23,346 +15,6 @@ const PERI_DARK = "#2F4FB8"; // periwinkle oscurecido para texto sobre lime/pape
 const FRAME = "#111111";
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
-
-/** Rastro tipo cometa: varias copias desvanecidas del mismo pulso, desfasadas
- * sobre el mismo recorrido — reemplaza la "bola sólida" por luz con estela
- * (hero-swarm-v2-spec.md §9.2.2 / §11.6). */
-function Comet({
-  path,
-  dur,
-  color,
-  r = 0.75,
-  count = 4,
-  begin = 0,
-  keyTimes,
-  keyPoints,
-}: {
-  path: string;
-  dur: number;
-  color: string;
-  r?: number;
-  count?: number;
-  begin?: number;
-  /** Con keyPoints: reparte el avance de forma no lineal (p. ej. para que el
-   * recorrido se frene cerca del cuello de botella — lectura de cola/atasco,
-   * hero-swarm-v2-spec.md §12.2). */
-  keyTimes?: string;
-  keyPoints?: string;
-}) {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, i) => (
-        <circle key={i} r={Math.max(0.1, r - i * (r * 0.26))} opacity={0.85 - i * 0.2} fill={color}>
-          <animateMotion
-            dur={`${dur}s`}
-            repeatCount="indefinite"
-            begin={`${begin - i * dur * 0.09}s`}
-            path={path}
-            keyTimes={keyTimes}
-            keyPoints={keyPoints}
-            calcMode={keyTimes ? "linear" : undefined}
-          />
-        </circle>
-      ))}
-    </>
-  );
-}
-
-/** Nodo-chip: mismo lenguaje de marca que el CTA (relleno papel/lime/alerta,
- * borde 2px, sombra dura desplazada en vez de blur). */
-function Chip({
-  x,
-  y,
-  r,
-  fill,
-  keyId,
-}: {
-  x: number;
-  y: number;
-  r: number;
-  fill: string;
-  keyId: string | number;
-}) {
-  return (
-    <g key={keyId}>
-      <circle cx={x + 0.5} cy={y + 0.5} r={r} fill={FRAME} />
-      <circle cx={x} cy={y} r={r} fill={fill} stroke={FRAME} strokeWidth={0.3} />
-    </g>
-  );
-}
-
-/** Conector con flecha y leve curva (no línea técnica recta). */
-function TaperLink({
-  from,
-  to,
-  keyId,
-  markerId,
-  stroke = FRAME,
-  opacity = 0.82,
-  width = 0.38,
-  dashed = false,
-}: {
-  from: [number, number];
-  to: [number, number];
-  keyId: string | number;
-  markerId: string;
-  stroke?: string;
-  opacity?: number;
-  width?: number;
-  dashed?: boolean;
-}) {
-  const [x1, y1] = from;
-  const [x2, y2] = to;
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  const nx = -(y2 - y1);
-  const ny = x2 - x1;
-  const len = Math.hypot(nx, ny) || 1;
-  const bend = 0.05 * len;
-  const cx1 = mx + (nx / len) * bend;
-  const cy1 = my + (ny / len) * bend;
-  return (
-    <path
-      key={keyId}
-      d={`M ${x1} ${y1} Q ${cx1} ${cy1} ${x2} ${y2}`}
-      stroke={stroke}
-      strokeWidth={width}
-      strokeDasharray={dashed ? "0.9,0.9" : undefined}
-      fill="none"
-      opacity={opacity}
-      markerEnd={`url(#${markerId})`}
-    />
-  );
-}
-
-/** Glifo de diagnóstico por área, trazado (sin relleno) dentro del nodo de
- * entrada — da lectura inmediata del problema de negocio (§4/§9.1). */
-function DiagGlyph({ areaIndex, x, y, r, color = FRAME }: { areaIndex: number; x: number; y: number; r: number; color?: string }) {
-  const g = r * 0.5;
-  if (areaIndex === 0) {
-    return (
-      <path d={`M ${x - g} ${y - g * 0.7} L ${x + g} ${y - g * 0.7} L ${x} ${y + g * 0.8} Z`} fill="none" stroke={color} strokeWidth={0.24} />
-    );
-  }
-  if (areaIndex === 1) {
-    return (
-      <g stroke={color} strokeWidth={0.24}>
-        <path d={`M ${x - g} ${y - g} L ${x + g} ${y + g}`} />
-        <path d={`M ${x + g} ${y - g} L ${x - g} ${y + g}`} />
-      </g>
-    );
-  }
-  if (areaIndex === 2) {
-    return (
-      <g stroke={color} strokeWidth={0.24}>
-        <path d={`M ${x - g} ${y - g * 0.6} L ${x + g} ${y - g * 0.6}`} />
-        <path d={`M ${x - g} ${y} L ${x + g} ${y}`} />
-        <path d={`M ${x - g} ${y + g * 0.6} L ${x + g} ${y + g * 0.6}`} />
-      </g>
-    );
-  }
-  const a0 = -Math.PI * 0.65;
-  const a1 = Math.PI * 0.55;
-  const p0: [number, number] = [x + Math.cos(a0) * g, y + Math.sin(a0) * g];
-  const p1: [number, number] = [x + Math.cos(a1) * g, y + Math.sin(a1) * g];
-  return <path d={`M ${p0[0]} ${p0[1]} A ${g} ${g} 0 1 1 ${p1[0]} ${p1[1]}`} fill="none" stroke={color} strokeWidth={0.24} />;
-}
-
-/** Glifo de chip IA (cuadrado redondeado con icono de chip), para los nodos
- * del diagrama "después" (§11.3/§11.5). */
-function AiChip({ x, y, r, keyId }: { x: number; y: number; r: number; keyId: string | number }) {
-  const s = r * 1.5;
-  return (
-    <g key={keyId}>
-      <rect x={x - s / 2 + 0.5} y={y - s / 2 + 0.5} width={s} height={s} rx={s * 0.26} fill={FRAME} />
-      <rect x={x - s / 2} y={y - s / 2} width={s} height={s} rx={s * 0.26} fill={PERI} stroke={FRAME} strokeWidth={0.28} />
-      <rect x={x - s * 0.22} y={y - s * 0.22} width={s * 0.44} height={s * 0.44} fill="none" stroke="#FFF6E6" strokeWidth={0.22} />
-    </g>
-  );
-}
-
-/**
- * Núcleo único de IA: anillo doble + glow (identidad) + wireframe de esfera
- * (meridianos/paralelos fijos, §11.4) construido enteramente en WebGL2 + SVG,
- * sin Three.js ni un segundo contexto.
- */
-/** Trocea una línea de wireframe [x,y,z] en segmentos contiguos de z>=0 (cara
- * frontal, visible) y z<0 (cara trasera, oculta) — da la lectura de oclusión
- * que distingue una esfera real de un disco plano. */
-function splitByDepth(line: Array<[number, number, number]>): { front: Array<[number, number]>[]; back: Array<[number, number]>[] } {
-  const front: Array<[number, number]>[] = [];
-  const back: Array<[number, number]>[] = [];
-  let cur: Array<[number, number]> = [];
-  let curFront = line[0]?.[2] >= 0;
-  for (const [x, y, z] of line) {
-    const isFront = z >= 0;
-    if (isFront !== curFront && cur.length) {
-      (curFront ? front : back).push(cur);
-      cur = [];
-    }
-    curFront = isFront;
-    cur.push([x, y]);
-  }
-  if (cur.length) (curFront ? front : back).push(cur);
-  return { front, back };
-}
-
-function CoreGlyph({ cx, cy, r, active }: { cx: number; cy: number; r: number; active: boolean }) {
-  const wire = coreWireframe();
-  const segs = wire.map(splitByDepth);
-  const gradId = "coreShade";
-  return (
-    <g style={{ opacity: active ? 1 : 0, transition: "opacity .7s ease" }}>
-      <circle cx={cx} cy={cy} r={r * 1.5} fill={LIME} opacity={0.26} filter="url(#aiGlow)" />
-      <defs>
-        <radialGradient id={gradId} cx="38%" cy="32%" r="75%">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.55} />
-          <stop offset="45%" stopColor={LIME} stopOpacity={0.18} />
-          <stop offset="100%" stopColor={PERI_DARK} stopOpacity={0.3} />
-        </radialGradient>
-      </defs>
-      {/* tramos traseros: finos y tenues, debajo del disco de sombreado */}
-      {segs.map((s, i) =>
-        s.back.map((seg, j) => (
-          <path
-            key={`b${i}-${j}`}
-            d={`M ${seg.map(([x, y]) => `${cx + x * r} ${cy + y * r}`).join(" L ")}`}
-            fill="none"
-            stroke={FRAME}
-            strokeWidth={0.1}
-            strokeDasharray="0.6 0.6"
-            opacity={0.16}
-          />
-        ))
-      )}
-      <circle cx={cx} cy={cy} r={r} fill={`url(#${gradId})`} />
-      {/* tramos frontales: por encima del sombreado, dan el detalle de superficie */}
-      {segs.map((s, i) =>
-        s.front.map((seg, j) => (
-          <path
-            key={`f${i}-${j}`}
-            d={`M ${seg.map(([x, y]) => `${cx + x * r} ${cy + y * r}`).join(" L ")}`}
-            fill="none"
-            stroke={FRAME}
-            strokeWidth={0.15}
-            opacity={0.42}
-          />
-        ))
-      )}
-      <circle cx={cx} cy={cy} r={r * 0.34} fill="none" stroke={FRAME} strokeWidth={0.2} opacity={0.6} />
-      <circle cx={cx} cy={cy} r={r * 0.22} fill="none" stroke={FRAME} strokeWidth={0.2} opacity={0.4} />
-      <circle cx={cx} cy={cy} r={r * 1.015} fill="none" stroke={FRAME} strokeWidth={0.22} opacity={0.5} />
-      <text
-        x={cx}
-        y={cy + r + 3.2}
-        textAnchor="middle"
-        fontFamily={MONO}
-        fontSize={2.3}
-        letterSpacing="0.08em"
-        fill={PERI_DARK}
-      >
-        núcleo IA
-      </text>
-    </g>
-  );
-}
-
-/**
- * Diagrama "después" (§11.3, estilo Output.jpg): mismos inputs, capas ahora
- * son chips de IA, núcleo central 3D con check + badge, salidas limpias y
- * etiquetadas, pulsos continuos input→output.
- */
-function AfterDiagram({
-  narrow,
-  inputs,
-  layer1,
-  layer2,
-  core,
-  outputs,
-  showCore,
-}: {
-  narrow: boolean;
-  inputs: Array<[number, number]>;
-  layer1: Array<[number, number]>;
-  layer2: Array<[number, number]>;
-  core: [number, number];
-  outputs: Array<[number, number]>;
-  showCore: boolean;
-}) {
-  const nodeR = narrow ? 1.4 : 1.7;
-  const allLayer = [...layer1, ...layer2];
-  return (
-    <g style={{ opacity: showCore ? 1 : 0, transition: "opacity .8s ease" }}>
-      <defs>
-        <marker id="afterArrow" viewBox="0 0 10 10" refX={8} refY={5} markerWidth={3.2} markerHeight={3.2} orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill={PERI_DARK} opacity={0.85} />
-        </marker>
-      </defs>
-      {inputs.map((p, i) => (
-        <TaperLink key={`ai${i}`} from={p} to={layer1[Math.min(i, layer1.length - 1)]} keyId={`ai${i}`} markerId="afterArrow" stroke={PERI} opacity={0.55} width={0.28} />
-      ))}
-      {layer1.map((p, i) => (
-        <TaperLink key={`al1${i}`} from={p} to={layer2[Math.min(i, layer2.length - 1)]} keyId={`al1${i}`} markerId="afterArrow" stroke={PERI} opacity={0.55} width={0.28} />
-      ))}
-      {layer2.map((p, i) => (
-        <TaperLink key={`al2${i}`} from={p} to={core} keyId={`al2${i}`} markerId="afterArrow" stroke={PERI} opacity={0.6} width={0.3} />
-      ))}
-      {outputs.map((p, i) => (
-        <TaperLink key={`ao${i}`} from={core} to={p} keyId={`ao${i}`} markerId="afterArrow" stroke="#2F8F5B" opacity={0.7} width={0.32} />
-      ))}
-
-      {inputs.map((p, i) => (
-        <g key={`in${i}`}>
-          <Chip x={p[0]} y={p[1]} r={nodeR} fill="#FFF6E6" keyId={`in${i}`} />
-          <DiagGlyph areaIndex={i} x={p[0]} y={p[1]} r={nodeR} color={PERI_DARK} />
-        </g>
-      ))}
-      {allLayer.map((p, i) => (
-        <AiChip key={`chip${i}`} x={p[0]} y={p[1]} r={nodeR * 0.72} keyId={`chip${i}`} />
-      ))}
-      {outputs.map((p, i) => (
-        <g key={`out${i}`}>
-          <path
-            d={`M ${p[0] - 1.6} ${p[1]} L ${p[0] - 0.8} ${p[1] - 1.4} L ${p[0] + 0.8} ${p[1] - 1.4} L ${p[0] + 1.6} ${p[1]} L ${p[0] + 0.8} ${p[1] + 1.4} L ${p[0] - 0.8} ${p[1] + 1.4} Z`}
-            fill="#FFF6E6"
-            stroke={FRAME}
-            strokeWidth={0.3}
-          />
-          <text x={p[0] + (narrow ? 2.4 : 2.9)} y={p[1] + 0.6} fontFamily={MONO} fontSize={narrow ? 1.7 : 1.9} fill={MUTED} textAnchor="start">
-            resultado {i + 1}
-          </text>
-        </g>
-      ))}
-
-      <Chip x={core[0]} y={core[1]} r={nodeR * 1.3} fill={LIME} keyId="core-badge-bg" />
-      <text
-        x={core[0]}
-        y={core[1] - nodeR * 2.1}
-        textAnchor="middle"
-        fontFamily={MONO}
-        fontSize={narrow ? 2 : 2.3}
-        fontWeight={700}
-        letterSpacing="0.04em"
-        fill={INK}
-      >
-        10x ✓
-      </text>
-
-      {/* pulsos continuos input→output, atravesando el núcleo (§11.6) */}
-      {inputs.map((p, i) => {
-        const path = `M ${p[0]} ${p[1]} L ${layer1[Math.min(i, layer1.length - 1)][0]} ${layer1[Math.min(i, layer1.length - 1)][1]} L ${layer2[Math.min(i, layer2.length - 1)][0]} ${layer2[Math.min(i, layer2.length - 1)][1]} L ${core[0]} ${core[1]} L ${outputs[Math.min(i, outputs.length - 1)][0]} ${outputs[Math.min(i, outputs.length - 1)][1]}`;
-        return (
-          <g key={`pulse${i}`}>
-            <g filter="url(#aiGlow)" opacity={0.8}>
-              <Comet path={path} dur={3.4 + i * 0.4} color={PERI} r={0.7} count={3} begin={i * 0.6} />
-            </g>
-            <Comet path={path} dur={3.4 + i * 0.4} color={PERI} r={0.7} count={3} begin={i * 0.6} />
-          </g>
-        );
-      })}
-    </g>
-  );
-}
 
 // Métricas ilustrativas "antes/después" por frente de entrada (hero-swarm-v2-spec.md §10).
 // PLACEHOLDER: pendiente de que cris confirme cifras reales. Reducido de 4 a 3
@@ -512,15 +164,8 @@ export default function HeroSwarm() {
   // Replay deshabilitado mientras el recorrido automático corre; se habilita
   // solo al llegar al estado final (hero-swarm-v2-spec.md §11.0.1).
   const replayEnabled = !live || phase === "after";
+  const afterActive = live && (phase === "liftoff" || phase === "after");
 
-  const inputs = inputCenters(narrow).map(([x, y]) => [x * 100, y * 100] as [number, number]);
-  const layerAll = layerCenters(narrow).map(([x, y]) => [x * 100, y * 100] as [number, number]);
-  const layer1 = layerAll.slice(0, LAYER1_COUNT);
-  const layer2 = layerAll.slice(LAYER1_COUNT);
-  const outputs = outputCenters(narrow).map(([x, y]) => [x * 100, y * 100] as [number, number]);
-  const core = corePoint(narrow);
-  const coreXY: [number, number] = [core[0] * 100, core[1] * 100];
-  const coreR = coreRadius(narrow) * 100;
 
   return (
     <section
@@ -560,6 +205,7 @@ export default function HeroSwarm() {
         {/* Chips de métrica antes/después por área (hero-swarm-v2-spec.md §10),
             anclados a cada entrada. */}
         {live &&
+          !afterActive &&
           inputCenters(narrow).map(([x, y], i) => (
             <MetricChip key={i} cx={x} cy={y} metric={AREA_METRICS[i]} showAfter={showAfterMetrics} narrow={narrow} />
           ))}
@@ -577,60 +223,13 @@ export default function HeroSwarm() {
           <BeforeFlow narrow={narrow} running={beforeVisible} />
         </div>
 
-        {/* Diagrama consolidado (SVG real) + núcleo + pulsos, en las mismas
-            coordenadas normalizadas que el enjambre WebGL (§11.8). Visible
-            desde la carga — no espera al primer Replay. */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
-        >
-          <defs>
-            <filter id="aiGlow" x="-200%" y="-200%" width="500%" height="500%">
-              <feGaussianBlur stdDeviation="0.7" />
-            </filter>
-          </defs>
-
-          <AfterDiagram
-            narrow={narrow}
-            inputs={inputs}
-            layer1={layer1}
-            layer2={layer2}
-            core={coreXY}
-            outputs={outputs}
-            showCore={phase === "after"}
-          />
-
-          {live && <CoreGlyph cx={coreXY[0]} cy={coreXY[1]} r={coreR} active={phase === "core" || phase === "liftoff" || phase === "after"} />}
-        </svg>
-
-        {live && (
-          <div
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              left: `${mapX(0.855, narrow) * 100}%`,
-              top: narrow ? "88%" : "90%",
-              transform: "translate(-50%, -50%)",
-              fontFamily: MONO,
-              fontSize: narrow ? 10 : 12,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              color: INK,
-              background: LIME,
-              border: `2px solid ${FRAME}`,
-              borderRadius: 10,
-              padding: "6px 12px",
-              boxShadow: `3px 3px 0 ${FRAME}`,
-              pointerEvents: "none",
-              opacity: phase === "after" ? 1 : 0,
-              transition: "opacity .8s ease .2s",
-            }}
-          >
-            núcleo de IA operando
-          </div>
-        )}
+        {/* Diagrama "después" (NucleoIA.png + NEWFLUJO.png): núcleo IA 3D
+            (Three.js) + 4 mini núcleos + flujo AI-first compacto con pulsos,
+            leyenda 10x y supervisor humano. Aparece todo a la vez cuando el
+            enjambre se retira. */}
+        <div style={{ position: "absolute", inset: 0, opacity: afterActive ? 1 : 0, transition: "opacity .6s ease" }}>
+          <AfterFlow narrow={narrow} active={afterActive} />
+        </div>
       </div>
 
       {/* Columna de texto, encima del lienzo. */}
