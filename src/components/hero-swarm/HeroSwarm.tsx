@@ -17,21 +17,37 @@ const FRAME = "#111111";
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
 
+type Lang = "es" | "en";
+
 // Métricas ilustrativas "antes/después" por frente de entrada (hero-swarm-v2-spec.md §10).
 // PLACEHOLDER: pendiente de que cris confirme cifras reales. Reducido de 4 a 3
 // entradas (decisión 2026-12-12: una sola operación, no 4 áreas).
-const AREA_METRICS: Array<{ before: string; after: string; mult: string }> = [
-  { before: "48h", after: "12min", mult: "×240" },
-  { before: "3 días", after: "20min", mult: "×216" },
-  { before: "6h", after: "4min", mult: "×90" },
-];
+const AREA_METRICS: Record<Lang, Array<{ before: string; after: string; mult: string }>> = {
+  es: [
+    { before: "48h", after: "12min", mult: "×240" },
+    { before: "3 días", after: "20min", mult: "×216" },
+    { before: "6h", after: "4min", mult: "×90" },
+  ],
+  en: [
+    { before: "48h", after: "12min", mult: "×240" },
+    { before: "3 days", after: "20min", mult: "×216" },
+    { before: "6h", after: "4min", mult: "×90" },
+  ],
+};
 
 // Cifras agregadas (velocidad/agilidad/capacidad) — también placeholder.
-const AGGREGATE_METRICS = [
-  { value: "×12", label: "velocidad de respuesta" },
-  { value: "×5", label: "agilidad entre frentes" },
-  { value: "×4", label: "capacidad operativa" },
-];
+const AGGREGATE_METRICS: Record<Lang, Array<{ value: string; label: string }>> = {
+  es: [
+    { value: "×12", label: "velocidad de respuesta" },
+    { value: "×5", label: "agilidad entre frentes" },
+    { value: "×4", label: "capacidad operativa" },
+  ],
+  en: [
+    { value: "×12", label: "response speed" },
+    { value: "×5", label: "agility across fronts" },
+    { value: "×4", label: "operating capacity" },
+  ],
+};
 
 /** Chip de métrica por área: antes (apagado) → después (lime + multiplicador),
  * hero-swarm-v2-spec.md §10.1. */
@@ -79,23 +95,81 @@ function MetricChip({
   );
 }
 
-// Las mismas cifras del hero actual, que cris quiere conservar.
-const METRICS = [
-  { value: "15+", label: "agentes en producción" },
-  { value: "120k", label: "decisiones gestionadas al mes" },
-  { value: "2 sem", label: "mediana, diagnóstico → producción" },
-];
-
-const CAPTION: Record<Phase, string> = {
-  title: "el enjambre se posa sobre la organización",
-  observe: "observa el cuello de botella: el enjambre se aproxima",
-  before: "01 · tres frentes de entrada, un solo flujo embotellado",
-  core: "02 · se forma el núcleo único de IA",
-  liftoff: "el enjambre se eleva y se retira",
-  after: "03 · el flujo opera, gobernado por el núcleo de IA",
+// Las mismas cifras del hero actual, que cris quiere conservar (igual que src/dc/Main.tsx).
+const METRICS: Record<Lang, Array<{ value: string; label: string }>> = {
+  es: [
+    { value: "15+", label: "agentes en producción" },
+    { value: "120k", label: "decisiones gestionadas al mes" },
+    { value: "2 sem", label: "mediana, diagnóstico → producción" },
+  ],
+  en: [
+    { value: "15+", label: "agents in production" },
+    { value: "120k", label: "decisions handled monthly" },
+    { value: "2 wks", label: "median, diagnosis → live" },
+  ],
 };
 
-export default function HeroSwarm() {
+const CAPTION: Record<Lang, Record<Phase, string>> = {
+  es: {
+    title: "el enjambre se posa sobre la organización",
+    observe: "observa el cuello de botella: el enjambre se aproxima",
+    before: "01 · tres frentes de entrada, un solo flujo embotellado",
+    core: "02 · se forma el núcleo único de IA",
+    liftoff: "el enjambre se eleva y se retira",
+    after: "03 · el flujo opera, gobernado por el núcleo de IA",
+  },
+  en: {
+    title: "the swarm settles over the organization",
+    observe: "watching the bottleneck: the swarm approaches",
+    before: "01 · three entry fronts, one jammed flow",
+    core: "02 · the single AI core forms",
+    liftoff: "the swarm lifts off and withdraws",
+    after: "03 · the flow runs, governed by the AI core",
+  },
+};
+
+const UI: Record<
+  Lang,
+  {
+    eyebrow: string;
+    h1a: string;
+    h1c: string;
+    lead: string;
+    cta1: string;
+    cta2: string;
+    footerHint: string;
+    replay: string;
+    replayTitleOn: string;
+    replayTitleOff: string;
+  }
+> = {
+  es: {
+    eyebrow: "00—Laboratorio de IA aplicada",
+    h1a: "Agencia IA que apalanca ",
+    h1c: " tu operación.",
+    lead: "Diagnosticamos dónde la IA paga. Nuestros ingenieros la construyen dentro de tu equipo. De la estrategia a un sistema en vivo que tu equipo posee.",
+    cta1: "envíanos tu operación más dolorosa →",
+    cta2: "ver cómo trabajamos",
+    footerHint: "mueve el cursor · haz clic para lanzar una decisión",
+    replay: "Replay ↺",
+    replayTitleOn: "Repetir la secuencia completa",
+    replayTitleOff: "Disponible cuando el recorrido termine",
+  },
+  en: {
+    eyebrow: "00—Applied AI lab",
+    h1a: "AI agency that leverages ",
+    h1c: " your operation.",
+    lead: "We diagnose where AI pays off. Our engineers build it inside your team. From strategy to a live system your team owns.",
+    cta1: "send us your most painful operation →",
+    cta2: "see how we work",
+    footerHint: "move the cursor · click to launch a decision",
+    replay: "Replay ↺",
+    replayTitleOn: "Replay the full sequence",
+    replayTitleOff: "Available once the run finishes",
+  },
+};
+
+export default function HeroSwarm({ lang = "es" }: { lang?: Lang }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const engineRef = useRef<HeroEngine | null>(null);
@@ -177,6 +251,7 @@ export default function HeroSwarm() {
   // solo al llegar al estado final (hero-swarm-v2-spec.md §11.0.1).
   const replayEnabled = !live || phase === "after";
   const afterActive = live && (phase === "liftoff" || phase === "after");
+  const t = UI[lang];
 
 
   return (
@@ -219,7 +294,7 @@ export default function HeroSwarm() {
         {live &&
           !showAfterMetrics &&
           inputCenters(narrow).map(([x, y], i) => (
-            <MetricChip key={i} cx={x} cy={y} metric={AREA_METRICS[i]} showAfter={showAfterMetrics} narrow={narrow} />
+            <MetricChip key={i} cx={x} cy={y} metric={AREA_METRICS[lang][i]} showAfter={showAfterMetrics} narrow={narrow} />
           ))}
 
         {/* Diagrama "antes" vivo (§12.2): grafo + simulación de colas propia,
@@ -232,7 +307,7 @@ export default function HeroSwarm() {
             transition: "opacity .7s ease",
           }}
         >
-          <BeforeFlow narrow={narrow} running={beforeVisible} />
+          <BeforeFlow narrow={narrow} running={beforeVisible} lang={lang} />
         </div>
 
         {/* Diagrama "después" (NucleoIA.png + NEWFLUJO.png): núcleo IA 3D
@@ -240,7 +315,7 @@ export default function HeroSwarm() {
             leyenda 10x y supervisor humano. Aparece todo a la vez cuando el
             enjambre se retira. */}
         <div style={{ position: "absolute", inset: 0, opacity: afterActive ? 1 : 0, transition: "opacity .6s ease" }}>
-          <AfterFlow narrow={narrow} active={afterActive} />
+          <AfterFlow narrow={narrow} active={afterActive} lang={lang} />
         </div>
       </div>
 
@@ -303,7 +378,7 @@ export default function HeroSwarm() {
             }}
           >
             <span style={{ width: 28, height: 2, background: "#5B8CFF" }} />
-            <span>00—Laboratorio de IA aplicada</span>
+            <span>{t.eyebrow}</span>
           </div>
 
           <h1
@@ -321,7 +396,9 @@ export default function HeroSwarm() {
               transition: "opacity .9s ease",
             }}
           >
-            Agencia IA que apalanca <Typewriter words={["5x", "10x", "30x"]} onChange={handleMultiplierChange} /> tu operación.
+            {t.h1a}
+            <Typewriter words={["5x", "10x", "30x"]} onChange={handleMultiplierChange} />
+            {t.h1c}
           </h1>
 
           <p
@@ -336,9 +413,7 @@ export default function HeroSwarm() {
               transition: "opacity .9s ease .1s",
             }}
           >
-            Diagnosticamos dónde la IA paga. Nuestros ingenieros la construyen
-            dentro de tu equipo. De la estrategia a un sistema en vivo que tu
-            equipo posee.
+            {t.lead}
           </p>
 
           <div
@@ -367,7 +442,7 @@ export default function HeroSwarm() {
                 textDecoration: "none",
               }}
             >
-              envíanos tu operación más dolorosa →
+              {t.cta1}
             </Link>
             <Link
               href="/metodologia"
@@ -379,7 +454,7 @@ export default function HeroSwarm() {
                 textUnderlineOffset: 5,
               }}
             >
-              ver cómo trabajamos
+              {t.cta2}
             </Link>
           </div>
 
@@ -394,7 +469,7 @@ export default function HeroSwarm() {
               transition: "opacity .9s ease .2s",
             }}
           >
-            {METRICS.map((m) => (
+            {METRICS[lang].map((m) => (
               <div
                 key={m.value}
                 style={{
@@ -447,7 +522,7 @@ export default function HeroSwarm() {
                 transition: "opacity .9s ease .3s",
               }}
             >
-              {AGGREGATE_METRICS.map((m) => (
+              {AGGREGATE_METRICS[lang].map((m) => (
                 <div
                   key={m.value}
                   style={{
@@ -533,14 +608,14 @@ export default function HeroSwarm() {
             color: MUTED,
           }}
         >
-          <span>{CAPTION[phase]}</span>
+          <span>{CAPTION[lang][phase]}</span>
           <span style={{ display: "flex", gap: 18, alignItems: "center" }}>
-            <span>mueve el cursor · haz clic para lanzar una decisión</span>
+            <span>{t.footerHint}</span>
             <button
               type="button"
               disabled={!replayEnabled}
               onClick={() => replayEnabled && engineRef.current?.replay()}
-              title={replayEnabled ? "Repetir la secuencia completa" : "Disponible cuando el recorrido termine"}
+              title={replayEnabled ? t.replayTitleOn : t.replayTitleOff}
               style={{
                 font: "inherit",
                 cursor: replayEnabled ? "pointer" : "not-allowed",
@@ -553,7 +628,7 @@ export default function HeroSwarm() {
                 transition: "opacity .3s ease, color .3s ease",
               }}
             >
-              Replay ↺
+              {t.replay}
             </button>
           </span>
         </div>

@@ -7,7 +7,7 @@
 // controla: corre solo desde la carga, también mientras el enjambre espera.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BOTTLENECK, DETOUR_P, FLOW_EDGES, FLOW_NODES, OUT_EDGES, type FlowEdge } from "./flow";
+import { BOTTLENECK, DETOUR_P, FLOW_EDGES, FLOW_NODES, OUT_EDGES, type FlowEdge, type FlowNode } from "./flow";
 import { mapX } from "./layout";
 
 const INK = "#1A1A1A";
@@ -92,7 +92,15 @@ function InputGlyph({ i, x, y, r }: { i: number; x: number; y: number; r: number
   );
 }
 
-export default function BeforeFlow({ narrow, running }: { narrow: boolean; running: boolean }) {
+export default function BeforeFlow({
+  narrow,
+  running,
+  lang = "es",
+}: {
+  narrow: boolean;
+  running: boolean;
+  lang?: "es" | "en";
+}) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState<[number, number]>([0, 0]);
   const [hover, setHover] = useState(-1);
@@ -107,12 +115,17 @@ export default function BeforeFlow({ narrow, running }: { narrow: boolean; runni
   const tipTextRef = useRef<SVGTextElement>(null);
   const runningRef = useRef(running);
   const hoverRef = useRef(-1);
+  const langRef = useRef(lang);
   useEffect(() => {
     runningRef.current = running;
   }, [running]);
   useEffect(() => {
     hoverRef.current = hover;
   }, [hover]);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+  const label = (n: FlowNode, useLang: "es" | "en") => (useLang === "en" ? (n.labelEn ?? n.label) : n.label);
 
   useEffect(() => {
     const el = svgRef.current;
@@ -433,15 +446,22 @@ export default function BeforeFlow({ narrow, running }: { narrow: boolean; runni
         halo.setAttribute("r", (R[BOTTLENECK] * (1.5 + 1.2 * bp) + pulse * 4).toFixed(1));
         halo.setAttribute("opacity", (0.18 + 0.45 * bp + 0.1 * pulse).toFixed(2));
       }
-      if (queueTextRef.current) queueTextRef.current.textContent = `${bq} en cola · ${Math.round(m.utilization * 100)}% ocupado`;
+      if (queueTextRef.current)
+        queueTextRef.current.textContent =
+          langRef.current === "en"
+            ? `${bq} queued · ${Math.round(m.utilization * 100)}% busy`
+            : `${bq} en cola · ${Math.round(m.utilization * 100)}% ocupado`;
       const hv = hoverRef.current;
       if (hv >= 0 && tipTextRef.current) {
         const q = queue[hv].length;
         const u = Math.round(util[hv] * 100);
+        const en = langRef.current === "en";
         tipTextRef.current.textContent =
           FLOW_NODES[hv].kind === "input"
-            ? `${FLOW_NODES[hv].label}`
-            : `${FLOW_NODES[hv].label ?? "salida"} · cola ${q} · ${u}%`;
+            ? `${label(FLOW_NODES[hv], langRef.current)}`
+            : en
+              ? `${label(FLOW_NODES[hv], langRef.current) ?? "output"} · queue ${q} · ${u}%`
+              : `${label(FLOW_NODES[hv], langRef.current) ?? "salida"} · cola ${q} · ${u}%`;
       }
       (window as unknown as { __beforeFlow?: unknown }).__beforeFlow = {
         ...m,
@@ -575,7 +595,7 @@ export default function BeforeFlow({ narrow, running }: { narrow: boolean; runni
                   <path d={`M ${x} ${y - t * 0.3} V ${y + t * 0.22}`} stroke={PAPER} strokeWidth={1.6} strokeLinecap="round" />
                   <circle cx={x} cy={y + t * 0.48} r={1} fill={PAPER} />
                   <text x={x} y={y + r + (narrow ? 12 : 17)} textAnchor="middle" fontFamily={MONO} fontSize={narrow ? 8.5 : 11} letterSpacing="0.06em" fill={ALERT} fontWeight={700} stroke={PAPER} strokeWidth={3} paintOrder="stroke">
-                    CUELLO DE BOTELLA
+                    {lang === "en" ? "BOTTLENECK" : "CUELLO DE BOTELLA"}
                   </text>
                   <text ref={queueTextRef} x={x} y={y + r + (narrow ? 23 : 32)} textAnchor="middle" fontFamily={MONO} fontSize={narrow ? 8 : 10} fill={ALERT} stroke={PAPER} strokeWidth={3} paintOrder="stroke" />
                 </g>
@@ -628,7 +648,7 @@ export default function BeforeFlow({ narrow, running }: { narrow: boolean; runni
                     strokeWidth={3}
                     paintOrder="stroke"
                   >
-                    {n.label}
+                    {label(n, lang)}
                   </text>
                 )}
               </g>

@@ -11,6 +11,7 @@ import HeroSwarm from "@/components/hero-swarm/HeroSwarm";
  */
 export default function MaquetaConHeroSwarm() {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [lang, setLang] = useState<"es" | "en">("es");
 
   useEffect(() => {
     const original = document.getElementById("hero-original");
@@ -27,8 +28,8 @@ export default function MaquetaConHeroSwarm() {
 
   return (
     <>
-      <Main />
-      {slot && createPortal(<HeroSwarm />, slot)}
+      <Main lang={lang} onLangChange={setLang} />
+      {slot && createPortal(<HeroSwarm lang={lang} />, slot)}
     </>
   );
 }
