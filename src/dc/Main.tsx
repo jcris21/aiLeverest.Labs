@@ -3,6 +3,7 @@
 // GENERADO por scripts/dc2tsx.mjs desde docs/mockup/Main.dc.html: no editar a mano.
 import { Fragment } from "react";
 import { DCBase, css } from "@/dc/runtime";
+import Typewriter from "@/dc/Typewriter";
 
 const PAGE_CSS = "\nbody{margin:0}\na{color:#4A4845;text-decoration:none}\na:hover{color:#1A1A1A}\n.plgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:stretch}\n@media (max-width:980px){.plgrid{grid-template-columns:minmax(0,1fr)}}\n.plcard{transition:transform .22s ease,box-shadow .22s ease}\n.plcard:hover{transform:translateY(-8px);box-shadow:6px 6px 0 #111111!important}\n.pf *{transition:transform .5s cubic-bezier(.3,1.4,.5,1),fill .3s,stroke-dasharray .6s}\n.pf1 .a,.pf1 .b,.pf1 .c{transform-box:fill-box;transform-origin:center}\n.plcard:hover .pf1 .a{transform:scale(1.25)}\n.plcard:hover .pf1 .b{transform:translate(-8px,-6px) rotate(-12deg);fill:#CDF13B}\n.plcard:hover .pf1 .c{transform:translate(8px,-6px) rotate(12deg);fill:#F7EBD0}\n.pf3 .in{transform-box:view-box;transform-origin:140px 55px}\n.plcard:hover .pf3 .in{transform:scale(1.75)}\n.plcard:hover .pf2 .d{stroke-dasharray:240 0}\n.plcard:hover .pf2 .b{transform:rotate(90deg);fill:#CDF13B}\n.plcard:hover .pf2 .c{transform:translateX(24px)}\n.plcard:hover .pf2 .e{transform:translateX(-24px)}\n@media (prefers-reduced-motion:reduce){.plcard,.pf *{transition:none}.plcard:hover{transform:none}}\n.stcard{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}\n.stcard:hover,.stcard:focus-within{transform:translateY(-8px);border-color:#111111!important;box-shadow:5px 5px 0 #111111}\n.wbtn2{transition:transform .15s ease,box-shadow .15s ease}\n.wbtn2:hover,.wbtn2:focus-visible{transform:translate(3px,3px);box-shadow:2px 2px 0 #111111!important;color:#0B0D0A!important}\n.stlink{transition:color .15s,background-color .15s;border-radius:4px}\n.stcard:hover .stlink{color:#2F5FD0!important}\n.stcard .stlink:hover,.stcard .stlink:focus-visible{color:#0B0D0A!important;background-color:#CDF13B;text-decoration-thickness:2px}\n@media (prefers-reduced-motion:reduce){.stcard{transition:none}.stcard:hover{transform:none}}\na:focus-visible,button:focus-visible{outline:2px solid #5B8CFF;outline-offset:3px}\n@keyframes dash{to{stroke-dashoffset:-100}}\n@keyframes spin{to{transform:rotate(360deg)}}\n@keyframes spinr{to{transform:rotate(-360deg)}}\n@keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}\n@keyframes lit{0%,12%{fill:#F7EBD0}28%,86%{fill:#CDF13B}100%{fill:#F7EBD0}}\n@keyframes fillin{0%,8%{fill-opacity:0}34%,90%{fill-opacity:1}100%{fill-opacity:0}}\n@keyframes fade{0%,20%{opacity:1}50%,85%{opacity:.12}100%{opacity:1}}\n@keyframes rise{0%,25%{opacity:0}50%,85%{opacity:1}100%{opacity:0}}\n@keyframes grow{0%{transform:scaleX(.08)}55%,100%{transform:scaleX(1)}}\n@keyframes travel{0%{transform:translateX(0)}100%{transform:translateX(var(--d,240px))}}\n@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}\n@keyframes ping{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.4);opacity:0}}\n@keyframes hop{0%,12%{transform:translate(0,0)}33%,45%{transform:translate(120px,0)}66%,78%{transform:translate(60px,0)}100%{transform:translate(0,0)}}\n@keyframes pop{0%,10%{opacity:0}24%,86%{opacity:1}100%{opacity:0}}\n.fx *{transform-box:fill-box;transform-origin:center}\n@media (prefers-reduced-motion:reduce){.fx *{animation:none!important}}\nbutton{font:inherit;cursor:pointer}\n";
 
@@ -180,8 +181,8 @@ class Component extends DCBase {
       navItems: ['services', 'method', 'plans', 'results', 'contact'],
       navCta: 'get your audit →',
       eyebrow: '00—Applied AI lab',
-      h1a: 'AI that ', h1b: 'actually', h1c: ' reaches production.',
-      lead: 'Most AI projects end as a demo. At labs.aileverest we build systems that run every day on your real data: a diagnosis in 5 days and your first agent in production in 6 weeks.',
+      h1a: 'AI agency that leverages ', h1b: 'actually', h1c: ' your operation.',
+      lead: 'We diagnose where AI pays off. Our engineers build it inside your team. From strategy to a live system your team owns.',
       cta1: 'send us your most painful operation →', cta2: 'see how we work',
       metrics: [{ value: '15+', label: 'agents in production' }, { value: '120k', label: 'decisions handled monthly' }, { value: '2 wks', label: 'median, diagnosis → live' }],
       cardTitle: 'agent · invoice-reconciliation', cardLive: 'live',
@@ -194,8 +195,8 @@ class Component extends DCBase {
       navItems: ['servicios', 'método', 'planes', 'resultados', 'contacto'],
       navCta: 'pide tu auditoría →',
       eyebrow: '00—Laboratorio de IA aplicada',
-      h1a: 'La IA que ', h1b: 'sí', h1c: ' llega a producción.',
-      lead: 'La mayoría de los proyectos de IA terminan en una demo. En labs.aileverest construimos sistemas que operan cada día sobre tus datos reales: diagnóstico en 5 días y primer agente en producción en 6 semanas.',
+      h1a: 'Agencia IA que apalanca ', h1b: 'sí', h1c: ' tu operación.',
+      lead: 'Diagnosticamos dónde la IA paga. Nuestros ingenieros la construyen dentro de tu equipo. De la estrategia a un sistema en vivo que tu equipo posee.',
       cta1: 'envíanos tu operación más dolorosa →', cta2: 'ver cómo trabajamos',
       metrics: [{ value: '15+', label: 'agentes en producción' }, { value: '120k', label: 'decisiones gestionadas al mes' }, { value: '2 sem', label: 'mediana, diagnóstico → producción' }],
       cardTitle: 'agente · conciliación-de-facturas', cardLive: 'en vivo',
@@ -226,7 +227,7 @@ class Component extends DCBase {
       ...this.sectionVals(en), stall1: this.sectionVals(en).stalls[0], stall2: this.sectionVals(en).stalls[1], stall3: this.sectionVals(en).stalls[2],
       ...this.sectionVals2(en),
       navCta: copy.navCta, eyebrow: copy.eyebrow,
-      h1a: copy.h1a, h1b: copy.h1b, h1c: copy.h1c,
+      h1a: copy.h1a, h1b: <Typewriter words={["5x", "10x", "30x"]} />, h1c: copy.h1c,
       lead: copy.lead, cta1: copy.cta1, cta2: copy.cta2,
       metrics: copy.metrics,
       cardTitle: copy.cardTitle, cardLive: copy.cardLive,
