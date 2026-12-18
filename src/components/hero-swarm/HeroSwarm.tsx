@@ -82,7 +82,7 @@ function MetricChip({
 const METRICS = [
   { value: "15+", label: "agentes en producción" },
   { value: "120k", label: "decisiones gestionadas al mes" },
-  { value: "4 sem", label: "mediana, diagnóstico → producción" },
+  { value: "2 sem", label: "mediana, diagnóstico → producción" },
 ];
 
 const CAPTION: Record<Phase, string> = {
