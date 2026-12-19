@@ -178,7 +178,7 @@ class Component extends DCBase {
     const en = (this.props.lang ?? this.state.lang) === 'en';
     const step = this.state.step;
     const copy = en ? {
-      navItems: ['services', 'method', 'plans', 'results', 'blog', 'contact'],
+      navItems: ['services', 'method', 'plans', 'results', 'blog', 'AIleverest Academy', 'contact'],
       navCta: 'get your audit →',
       eyebrow: '00—Applied AI lab',
       h1a: 'AI agency that leverages ', h1b: 'actually', h1c: ' your operation.',
@@ -192,7 +192,7 @@ class Component extends DCBase {
       prompt: 'type "audit" to start ↵',
       nextHint: 'next: 01—where it stalls ↓', mockNote: 'hero mockup · sample figures'
     } : {
-      navItems: ['servicios', 'método', 'planes', 'resultados', 'blog', 'contacto'],
+      navItems: ['servicios', 'método', 'planes', 'resultados', 'blog', 'AIleverest Academy', 'contacto'],
       navCta: 'pide tu auditoría →',
       eyebrow: '00—Laboratorio de IA aplicada',
       h1a: 'Agencia IA que apalanca ', h1b: 'sí', h1c: ' tu operación.',
@@ -223,7 +223,7 @@ class Component extends DCBase {
     const activeBtn = 'border: 0; padding: 12px 15px; background: #1A1A1A; color: #FFF6E6; font-family: inherit; font-size: inherit;';
     const idleBtn = 'border: 0; padding: 12px 15px; background: transparent; color: #4A4845; font-family: inherit; font-size: inherit;';
     return {
-      navItems: copy.navItems.map((l, i) => ({ label: l, href: ["#servicios", "#metodo", "#planes", "#resultados", en ? "https://blog.aileverest.online/en/" : "https://blog.aileverest.online/es/", "#auditoria"][i] })),
+      navItems: copy.navItems.map((l, i) => ({ label: l, href: ["#servicios", "#metodo", "#planes", "#resultados", en ? "https://blog.aileverest.online/en/" : "https://blog.aileverest.online/es/", "https://aileverest.online/", "#auditoria"][i] })),
       ...this.sectionVals(en), stall1: this.sectionVals(en).stalls[0], stall2: this.sectionVals(en).stalls[1], stall3: this.sectionVals(en).stalls[2],
       ...this.sectionVals2(en),
       navCta: copy.navCta, eyebrow: copy.eyebrow,
