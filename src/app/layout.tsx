@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Newsreader, JetBrains_Mono } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], weight: ["500", "600", "700"] });
@@ -14,7 +15,22 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${fraunces.variable} ${newsreader.variable} ${jetbrains.variable} antialiased`}>
-      <body>{children}</body>
+      <body>
+        <header className="flex items-center justify-between border-b-2 border-frame px-6 py-4">
+          <Link href="/" className="font-mono text-sm font-medium">
+            labs.aileverest
+          </Link>
+          <nav>
+            <a
+              href="https://blog.aileverest.online/es/"
+              className="font-mono text-sm text-ink-2 underline-offset-4 hover:underline"
+            >
+              Blog
+            </a>
+          </nav>
+        </header>
+        {children}
+      </body>
     </html>
   );
 }
