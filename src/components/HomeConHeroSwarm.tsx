@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Main from "@/dc/Main";
 import HeroSwarm from "@/components/hero-swarm/HeroSwarm";
+import BlogSection from "@/components/BlogSection";
+import type { BlogPost } from "@/lib/blog-feed";
 
 /** Desde este ancho se usa el hero del enjambre; por debajo, el hero original. */
 export const DESKTOP_QUERY = "(min-width: 861px)";
@@ -12,9 +14,36 @@ export const DESKTOP_QUERY = "(min-width: 861px)";
  * Home: en desktop el hero del enjambre (WebGL) sustituye al hero original;
  * en móvil se mantiene el hero original y el enjambre ni se monta.
  */
-export default function HomeConHeroSwarm() {
+export default function HomeConHeroSwarm({
+  blogPostsEs,
+  blogPostsEn,
+}: {
+  blogPostsEs: BlogPost[];
+  blogPostsEn: BlogPost[];
+}) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [lang, setLang] = useState<"es" | "en">("es");
+  const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
+
+  // Main (generado desde el mockup) no tiene un punto de extensión para nuevas
+  // secciones, así que insertamos la sección del blog justo antes del footer
+  // vía portal, en lugar de editar a mano el archivo generado.
+  useEffect(() => {
+    const footer = document.getElementById("site-footer");
+    if (!footer) return;
+
+    const mount = () => {
+      const host = document.createElement("div");
+      footer.parentNode?.insertBefore(host, footer);
+      setFooterSlot(host);
+      return host;
+    };
+
+    const host = mount();
+    return () => {
+      host.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const original = document.getElementById("hero-original");
@@ -49,6 +78,8 @@ export default function HomeConHeroSwarm() {
     <div className="home-swarm">
       <Main lang={lang} onLangChange={setLang} />
       {slot && createPortal(<HeroSwarm lang={lang} />, slot)}
+      {footerSlot &&
+        createPortal(<BlogSection posts={lang === "en" ? blogPostsEn : blogPostsEs} lang={lang} />, footerSlot)}
     </div>
   );
 }
