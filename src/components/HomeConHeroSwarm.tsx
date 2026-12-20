@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Main from "@/dc/Main";
 import HeroSwarm from "@/components/hero-swarm/HeroSwarm";
 import BlogSection from "@/components/BlogSection";
+import FilloutEmbed from "@/components/FilloutEmbed";
 import type { BlogPost } from "@/lib/blog-feed";
 
 /** Desde este ancho se usa el hero del enjambre; por debajo, el hero original. */
@@ -79,7 +80,13 @@ export default function HomeConHeroSwarm({
       <Main lang={lang} onLangChange={setLang} />
       {slot && createPortal(<HeroSwarm lang={lang} />, slot)}
       {footerSlot &&
-        createPortal(<BlogSection posts={lang === "en" ? blogPostsEn : blogPostsEs} lang={lang} />, footerSlot)}
+        createPortal(
+          <>
+            <FilloutEmbed />
+            <BlogSection posts={lang === "en" ? blogPostsEn : blogPostsEs} lang={lang} />
+          </>,
+          footerSlot,
+        )}
     </div>
   );
 }
