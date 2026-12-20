@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import Script from "next/script";
 import Main from "@/dc/Main";
 import HeroSwarm from "@/components/hero-swarm/HeroSwarm";
 import BlogSection from "@/components/BlogSection";
@@ -76,6 +77,8 @@ export default function HomeConHeroSwarm({
 
   return (
     <div className="home-swarm">
+      {/* Carga el script de Fillout una sola vez para el embed de la sección 8 */}
+      <Script src="https://server.fillout.com/embed/v1/" strategy="afterInteractive" />
       <Main lang={lang} onLangChange={setLang} />
       {slot && createPortal(<HeroSwarm lang={lang} />, slot)}
       {footerSlot &&
