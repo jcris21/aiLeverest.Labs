@@ -24,7 +24,7 @@ export default function FilloutEmbed() {
         data-fillout-inherit-parameters
         data-fillout-dynamic-resize
       />
-      <Script src="https://server.fillout.com/embed/v1/" strategy="lazyOnload" />
+      <Script src="https://server.fillout.com/embed/v1/" strategy="afterInteractive" />
     </div>
   );
 }
