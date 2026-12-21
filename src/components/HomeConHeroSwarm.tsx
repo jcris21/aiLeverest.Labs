@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Script from "next/script";
 import Main from "@/dc/Main";
@@ -25,6 +25,20 @@ export default function HomeConHeroSwarm({
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [lang, setLang] = useState<"es" | "en">("es");
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
+
+  // El proxy (src/proxy.ts) ya fija una cookie "lang" en la primera visita,
+  // según el país IP del visitante (ES para países hispanohablantes, EN para
+  // el resto). La leemos aquí, antes de pintar, para arrancar en ese idioma
+  // sin tocar el render estático/cacheado de la página.
+  useLayoutEffect(() => {
+    const match = document.cookie.match(/(?:^|;\s*)lang=(es|en)(?:;|$)/);
+    const cookieLang = match?.[1];
+    if (cookieLang === "es" || cookieLang === "en") {
+      // Sincroniza el estado con la cookie (sistema externo) una sola vez al montar.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLang(cookieLang);
+    }
+  }, []);
 
   // Main (generado desde el mockup) no tiene un punto de extensión para nuevas
   // secciones, así que insertamos la sección del blog justo antes del footer
