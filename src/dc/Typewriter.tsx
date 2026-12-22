@@ -64,22 +64,34 @@ export default function Typewriter({
     return () => clearTimeout(timer);
   }, [words, reducedMotion]);
 
+  // Reserva el ancho de la palabra más larga para que escribir/borrar nunca
+  // mueva el texto alrededor (era la mayor fuente de CLS del sitio: 0.553 de
+  // 0.602). El "sizer" oculto queda en el flujo normal y fija el ancho de la
+  // caja; el texto animado se pinta encima, con position:absolute, así que
+  // sus cambios de ancho quedan fuera del flujo y no provocan layout shift.
+  const longest = words.reduce((a, b) => (b.length > a.length ? b : a), words[0] ?? "");
+
   return (
-    <span style={{ display: "inline-block", minWidth: "1.6ch" }}>
-      {text}
-      <span
-        aria-hidden="true"
-        style={{
-          display: "inline-block",
-          width: "0.08em",
-          marginLeft: "0.04em",
-          background: "#0B0D0A",
-          opacity: reducedMotion ? 0 : 0.55,
-          animation: reducedMotion ? "none" : "twBlink 1s step-end infinite",
-          height: "0.82em",
-          verticalAlign: "-0.08em",
-        }}
-      />
+    <span style={{ position: "relative", display: "inline-block" }}>
+      <span aria-hidden="true" style={{ visibility: "hidden" }}>
+        {longest}
+      </span>
+      <span style={{ position: "absolute", top: 0, left: 0, display: "inline-block", minWidth: "1.6ch" }}>
+        {text}
+        <span
+          aria-hidden="true"
+          style={{
+            display: "inline-block",
+            width: "0.08em",
+            marginLeft: "0.04em",
+            background: "#0B0D0A",
+            opacity: reducedMotion ? 0 : 0.55,
+            animation: reducedMotion ? "none" : "twBlink 1s step-end infinite",
+            height: "0.82em",
+            verticalAlign: "-0.08em",
+          }}
+        />
+      </span>
       <style>{"@keyframes twBlink{0%,100%{opacity:.55}50%{opacity:0}}"}</style>
     </span>
   );
