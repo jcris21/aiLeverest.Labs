@@ -25,6 +25,36 @@ export default function HomeConHeroSwarm({
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [lang, setLang] = useState<"es" | "en">("es");
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
+  const [loadFillout, setLoadFillout] = useState(false);
+
+  // El embed de Fillout (sección 8, bien abajo en la página) se cargaba
+  // siempre con strategy="afterInteractive", es decir, en cada visita, aunque
+  // el visitante nunca llegue a esa sección. PageSpeed lo marcaba con ~572ms
+  // de CPU y 4 chunks de JS extra en la carga inicial (Desktop, score 38).
+  // Con un IntersectionObserver sobre el contenedor data-fillout-id (ya en el
+  // DOM, solo fuera de pantalla) solo montamos el <Script> cuando el usuario
+  // se acerca a esa sección, sin tocar el Main.tsx generado.
+  useEffect(() => {
+    const target = document.querySelector("[data-fillout-id]");
+    if (!target) return;
+    if (!("IntersectionObserver" in window)) {
+      // Sin soporte de IntersectionObserver, no arriesgamos perder el form: cargamos igual.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLoadFillout(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setLoadFillout(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "600px 0px" }, // listo antes de que el usuario llegue a verlo
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
 
   // El proxy (src/proxy.ts) ya fija una cookie "lang" en la primera visita,
   // según el país IP del visitante (ES para países hispanohablantes, EN para
@@ -91,8 +121,9 @@ export default function HomeConHeroSwarm({
 
   return (
     <div className="home-swarm">
-      {/* Carga el script de Fillout una sola vez para el embed de la sección 8 */}
-      <Script src="https://server.fillout.com/embed/v1/" strategy="afterInteractive" />
+      {/* Script de Fillout para el embed de la sección 8: carga diferida (ver el
+          IntersectionObserver arriba), no en cada visita de entrada. */}
+      {loadFillout && <Script src="https://server.fillout.com/embed/v1/" strategy="afterInteractive" />}
       <Main lang={lang} onLangChange={setLang} />
       {slot && createPortal(<HeroSwarm lang={lang} />, slot)}
       {footerSlot &&
