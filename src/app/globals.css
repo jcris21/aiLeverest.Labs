@@ -36,7 +36,42 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: "Newsreader", Georgia, serif;
+  font-family: "Newsreader", "Newsreader fallback", Georgia, serif;
+}
+
+/* Fallbacks con métricas ajustadas (ascent/descent/size-adjust) a Fraunces,
+   Newsreader y JetBrains Mono, calculados contra su fuente local de respaldo
+   (Georgia / Courier New) vía @capsizecss/metrics + fontaine. Evitan el CLS
+   que produce el swap de FontLoader.tsx (preload+media=print -> onLoad):
+   sin esto, cuando la webfont real reemplaza al fallback del sistema, el
+   texto se reacomoda porque las métricas (ancho de carácter, interlineado)
+   no coinciden; con el fallback metric-matched, el reflow es ~0. */
+@font-face {
+  font-family: "Fraunces fallback";
+  src: local("Georgia"), local("Georgia Regular"), local("Georgia-Regular");
+  size-adjust: 105.2039%;
+  ascent-override: 92.9623%;
+  descent-override: 24.2386%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Newsreader fallback";
+  src: local("Georgia"), local("Georgia Regular"), local("Georgia-Regular");
+  size-adjust: 96.1192%;
+  ascent-override: 76.4676%;
+  descent-override: 27.5699%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "JetBrains Mono fallback";
+  src: local("Courier New"), local("Courier New Regular"),
+    local("CourierNew-Regular"), local("CourierNewPSMT");
+  size-adjust: 99.9837%;
+  ascent-override: 102.0166%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
 }
 
 a:focus-visible,

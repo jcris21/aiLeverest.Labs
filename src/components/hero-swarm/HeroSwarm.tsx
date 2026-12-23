@@ -14,7 +14,7 @@ const LIME = "#CDF13B";
 const PERI = "#5B8CFF";
 const PERI_DARK = "#2F4FB8"; // periwinkle oscurecido para texto sobre lime/papel
 const FRAME = "#111111";
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
+const MONO = "'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, monospace";
 
 
 type Lang = "es" | "en";
@@ -263,7 +263,7 @@ export default function HeroSwarm({ lang = "es" }: { lang?: Lang }) {
         flexDirection: narrow ? "column" : undefined,
         background: "#FFF6E6",
         color: INK,
-        fontFamily: "'Newsreader', Georgia, serif",
+        fontFamily: "'Newsreader', 'Newsreader fallback', Georgia, serif",
         overflow: "hidden",
         borderBottom: "1px solid #D9D2C3",
       }}
@@ -386,7 +386,7 @@ export default function HeroSwarm({ lang = "es" }: { lang?: Lang }) {
             style={{
               position: "relative",
               margin: 0,
-              fontFamily: "'Fraunces', Georgia, serif",
+              fontFamily: "'Fraunces', 'Fraunces fallback', Georgia, serif",
               fontWeight: 600,
               fontSize: "clamp(40px, 5.4vw, 76px)",
               lineHeight: 1.03,
@@ -482,7 +482,7 @@ export default function HeroSwarm({ lang = "es" }: { lang?: Lang }) {
               >
                 <div
                   style={{
-                    fontFamily: "'Fraunces', Georgia, serif",
+                    fontFamily: "'Fraunces', 'Fraunces fallback', Georgia, serif",
                     fontWeight: 600,
                     fontSize: 44,
                     lineHeight: 1,
@@ -535,7 +535,7 @@ export default function HeroSwarm({ lang = "es" }: { lang?: Lang }) {
                 >
                   <div
                     style={{
-                      fontFamily: "'Fraunces', Georgia, serif",
+                      fontFamily: "'Fraunces', 'Fraunces fallback', Georgia, serif",
                       fontWeight: 600,
                       fontSize: 28,
                       lineHeight: 1,
