@@ -14,7 +14,7 @@ const INK = "#1A1A1A";
 const MUTED = "#6B675F";
 const PAPER = "#FFF6E6";
 const FRAME = "#111111";
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
+const MONO = "'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, monospace";
 // Tonos de congestión (cris: paleta de marca + rojos para el embotellamiento).
 const AMBER = "#E9A04B";
 const CORAL = "#F07855";

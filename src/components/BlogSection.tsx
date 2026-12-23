@@ -41,7 +41,7 @@ export default function BlogSection({ posts, lang }: { posts: BlogPost[]; lang: 
               display: "flex",
               alignItems: "center",
               gap: "12px",
-              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+              fontFamily: "'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, monospace",
               fontSize: "12px",
               letterSpacing: "0.18em",
               textTransform: "uppercase",
@@ -54,7 +54,7 @@ export default function BlogSection({ posts, lang }: { posts: BlogPost[]; lang: 
           <h2
             style={{
               margin: 0,
-              fontFamily: "'Fraunces', Georgia, serif",
+              fontFamily: "'Fraunces', 'Fraunces fallback', Georgia, serif",
               fontWeight: 600,
               fontSize: "clamp(32px, 4.5vw, 56px)",
               lineHeight: 1.08,
@@ -94,7 +94,7 @@ export default function BlogSection({ posts, lang }: { posts: BlogPost[]; lang: 
               {post.date && (
                 <span
                   style={{
-                    fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                    fontFamily: "'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, monospace",
                     fontSize: "11px",
                     letterSpacing: "0.08em",
                     textTransform: "uppercase",
@@ -106,7 +106,7 @@ export default function BlogSection({ posts, lang }: { posts: BlogPost[]; lang: 
               )}
               <span
                 style={{
-                  fontFamily: "'Fraunces', Georgia, serif",
+                  fontFamily: "'Fraunces', 'Fraunces fallback', Georgia, serif",
                   fontWeight: 500,
                   fontSize: "22px",
                   lineHeight: 1.25,
@@ -128,7 +128,7 @@ export default function BlogSection({ posts, lang }: { posts: BlogPost[]; lang: 
           href={t.blogUrl}
           style={{
             alignSelf: "flex-start",
-            fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+            fontFamily: "'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, monospace",
             fontSize: "13.5px",
             color: "#1A1A1A",
             textDecoration: "underline",

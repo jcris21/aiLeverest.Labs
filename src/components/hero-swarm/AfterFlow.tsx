@@ -21,8 +21,8 @@ const LIME = "#CDF13B";
 const PERI = "#5B8CFF";
 const PERI_DARK = "#2F4FB8";
 const GREEN = "#2F9E5B";
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
-const SERIF = "'Fraunces', Georgia, serif";
+const MONO = "'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, monospace";
+const SERIF = "'Fraunces', 'Fraunces fallback', Georgia, serif";
 
 const INPUTS: Record<"es" | "en", string[]> = {
   es: ["solicitudes", "documentos", "integraciones"],
