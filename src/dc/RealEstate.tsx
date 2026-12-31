@@ -253,8 +253,8 @@ class Component extends DCBase {
   data() {
     return {
       es: {
-        crumb: "Resultados / Real Estate",
-        eyebrow: "Caso de estudio · Real Estate",
+        crumb: "Resultados / Inmobiliaria",
+        eyebrow: "Caso de estudio · Inmobiliaria",
         h1a: "Due diligence inmobiliario, de semanas a ",
         h1b: "minutos.",
         sub: "Documentos de propiedad y legales, leídos y cruzados automáticamente.",
@@ -286,7 +286,7 @@ class Component extends DCBase {
           { before: "El due diligence de una propiedad toma semanas.", after: "El mismo due diligence toma minutos; el humano sigue firmando y decidiendo." }
         ],
         resEyebrow: "Resultado de referencia", resH2a: "Lo que logra este tipo de agente", resH2b: " en due diligence inmobiliario.",
-        resSector: "Real Estate · due diligence documental",
+        resSector: "Inmobiliaria · due diligence documental",
         resMetrics: [{ v: "semanas → minutos", l: "due diligence por propiedad" }, { v: "USD 2k–3k", l: "ahorro estimado por proyecto" }],
         resNote: "Cifras publicadas de un despliegue de referencia en due diligence inmobiliario (Mapline.AI, reportado por vstorm.co). Tu resultado se mide con tus propios documentos durante el piloto, antes de cualquier despliegue en producción.",
         howEyebrow: "Cómo lo construimos", howH2a: "Mapeado con tus documentos, ", howH2b: "costeado antes de construir.",
